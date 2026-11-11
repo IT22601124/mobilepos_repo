@@ -1,13 +1,11 @@
 import 'dart:async';
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:mpos/database/database_helper.dart';
-import 'package:mpos/dio_client/dio_client.dart';
-import 'package:mpos/resources/api_routes.dart';
+import 'package:mpos/firebase/firebase_sync_service.dart';
 
 class SyncProvider extends ChangeNotifier {
   final _db = DatabaseHelper();
-  final _dio = DioClient().dio;
+  final _firebaseSync = FirebaseSyncService();
 
   bool _isSyncing = false;
   bool get isSyncing => _isSyncing;
@@ -20,53 +18,14 @@ class SyncProvider extends ChangeNotifier {
   }
 
   Future<void> _updatePendingCount() async {
-    final queue = await _db.getQueue();
-    _pendingCount = queue.length;
+    final sales = await _db.getSales();
+    _pendingCount = sales.where((s) => s['sync_status'] == 0).length;
     notifyListeners();
   }
 
   // --- Catalog Sync ---
 
   Future<Map<String, dynamic>> loadCatalogData(bool isOnline) async {
-    if (isOnline) {
-      try {
-        final responses = await Future.wait([
-          _dio.get(ApiRoutes.products),
-          _dio.get(ApiRoutes.categories),
-          _dio.get(ApiRoutes.posSettings),
-          _dio.get(ApiRoutes.storeProfile),
-        ]);
-
-        // Save to local DB for next offline use
-        final products = _extractRows(responses[0].data);
-        final categories = _extractRows(responses[1].data)
-            .map((e) => e['name']?.toString() ?? '')
-            .where((name) => name.isNotEmpty)
-            .toList();
-        
-        await _db.saveProducts(products.map(_formatProductForDb).toList());
-        await _db.saveCategories(categories);
-        
-        final settings = _asMap(responses[2].data);
-        final storeProfile = _asMap(responses[3].data);
-        
-        // Extract nested profile if present
-        final profileData = _extractStoreProfile(storeProfile);
-        await _db.saveStoreProfile(profileData); 
-
-        return {
-          'products': products,
-          'categories': categories,
-          'settings': settings,
-          'storeProfile': profileData,
-          'source': 'online'
-        };
-      } catch (e) {
-        debugPrint('Sync failed, falling back to local: $e');
-      }
-    }
-
-    // Offline or Online failed
     final localProducts = await _db.getProducts();
     final localCategories = await _db.getCategories();
     final localSettings = await _db.getStoreProfile();
@@ -80,66 +39,19 @@ class SyncProvider extends ChangeNotifier {
     };
   }
 
-  Map<String, dynamic> _extractStoreProfile(Map<String, dynamic> payload) {
-    for (final key in ['store_profile', 'storeProfile', 'profile', 'data']) {
-      final value = _asMap(payload[key]);
-      if (value.isNotEmpty) return value;
-    }
-    if (payload.containsKey('store_name') ||
-        payload.containsKey('legal_name')) {
-      return payload;
-    }
-    return {};
-  }
-
   // --- Sale Submission ---
 
   Future<void> processSale(Map<String, dynamic> payload, bool isOnline) async {
-    if (isOnline) {
-      try {
-        await _dio.post(ApiRoutes.posSales, data: payload);
-        return;
-      } catch (e) {
-        debugPrint('Online sale POST failed, queueing: $e');
-      }
-    }
-
-    // Offline or Online failed -> Add to Queue
-    await _db.addToQueue(ApiRoutes.posSales, payload);
+    // Always save locally to SQLite
+    await _db.insertSale(payload);
     await _updatePendingCount();
   }
 
   // --- Background Sync Task ---
 
   Future<void> syncQueue() async {
-    if (_isSyncing) return;
-    
-    final queue = await _db.getQueue();
-    if (queue.isEmpty) return;
-
-    _isSyncing = true;
-    notifyListeners();
-
-    for (var item in queue) {
-      try {
-        final id = item['id'];
-        final endpoint = item['endpoint'];
-        final payload = item['payload'];
-
-        final response = await _dio.post(endpoint, data: payload);
-        
-        if (response.statusCode == 200 || response.statusCode == 201) {
-          await _db.removeFromQueue(id);
-        }
-      } catch (e) {
-        debugPrint('Failed to sync item ${item['id']}: $e');
-        await _db.incrementRetryCount(item['id']);
-      }
-    }
-
+    // Offline mode active - no remote sync needed
     await _updatePendingCount();
-    _isSyncing = false;
-    notifyListeners();
   }
 
   // --- Helpers ---

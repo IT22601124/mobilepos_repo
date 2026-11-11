@@ -2,10 +2,8 @@ import 'package:mpos/utils/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mpos/utils/custom_snackbar.dart';
-import 'package:mpos/dio_client/dio_client.dart';
 import 'package:mpos/provider/connectivity_provider.dart';
 import 'package:mpos/provider/sync_provider.dart';
-import 'package:mpos/resources/api_routes.dart';
 import 'package:mpos/utils/app_back_scope.dart';
 import 'package:provider/provider.dart';
 
@@ -36,7 +34,6 @@ class PosPaymentScreen extends StatefulWidget {
 }
 
 class _PosPaymentScreenState extends State<PosPaymentScreen> {
-  final _dio = DioClient().dio;
   late String paymentMethod;
   double amountPaid = 0;
   String selectedCustomer = 'Walk-in customer';
@@ -143,44 +140,8 @@ class _PosPaymentScreenState extends State<PosPaymentScreen> {
 
   Future<void> _loadCustomers() async {
     try {
-      final response = await _dio.get(ApiRoutes.customers);
-      final customers = _extractRows(response.data)
-          .map(
-            (item) => {
-              'id': item['id'] ?? item['customer_id'],
-              'name':
-                  (item['name'] ??
-                          item['customer_name'] ??
-                          item['full_name'] ??
-                          item['display_name'])
-                      ?.toString() ??
-                  'Customer',
-              'phone':
-                  (item['phone'] ?? item['mobile'] ?? item['contact'])
-                      ?.toString() ??
-                  '-',
-              'creditLimit': _toDouble(
-                item['credit_limit'] ?? item['creditLimit'] ?? item['limit'],
-              ),
-              'balance': _toDouble(
-                item['current_balance'] ??
-                    item['balance'] ??
-                    item['credit_balance'] ??
-                    item['outstanding_balance'],
-              ),
-              'status': _asBool(
-                item['status'] ??
-                    item['is_active'] ??
-                    item['active'] ??
-                    item['enabled'],
-                fallback: true,
-              ),
-            },
-          )
-          .where((item) => item['name'] != 'Customer')
-          .toList();
-
-      if (customers.isNotEmpty) {
+      final localCustomers = await DatabaseHelper().getCustomers();
+      if (localCustomers.isNotEmpty) {
         setState(() {
           creditCustomers
             ..clear()
@@ -192,7 +153,7 @@ class _PosPaymentScreenState extends State<PosPaymentScreen> {
               'balance': 0.0,
               'status': false,
             })
-            ..addAll(customers);
+            ..addAll(localCustomers);
           if (!creditCustomers.any(
             (item) => item['name'] == selectedCustomer,
           )) {
@@ -215,15 +176,22 @@ class _PosPaymentScreenState extends State<PosPaymentScreen> {
   Future<void> _handleCreateCustomer(Map<String, dynamic> data) async {
     try {
       setState(() => isLoadingCustomers = true);
-      final response = await _dio.post(ApiRoutes.customers, data: data);
-      if (response.statusCode == 200 || response.statusCode == 201) {
-        if (mounted) {
-          CustomSnackBar.success(context, 'Customer created successfully');
-          await _loadCustomers();
-          setState(() {
-            selectedCustomer = data['name']?.toString() ?? selectedCustomer;
-          });
-        }
+      final id = DateTime.now().millisecondsSinceEpoch;
+      final customerMap = {
+        'id': id,
+        'name': data['name'] ?? 'New Customer',
+        'phone': data['phone'] ?? '',
+        'credit_limit': _toDouble(data['credit_limit'] ?? 5000),
+        'balance': 0.0,
+        'status': 1,
+      };
+      await DatabaseHelper().saveCustomers([customerMap]);
+      if (mounted) {
+        CustomSnackBar.success(context, 'Customer created locally');
+        await _loadCustomers();
+        setState(() {
+          selectedCustomer = customerMap['name'].toString();
+        });
       }
     } catch (e) {
       if (mounted) {

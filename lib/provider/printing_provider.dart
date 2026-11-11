@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_pos_printer_platform_image_3/flutter_pos_printer_platform_image_3.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -85,14 +86,22 @@ class PrintingProvider with ChangeNotifier {
     if (_logoBytes != null) return;
 
     try {
-      final response = await Dio().get<List<int>>(
-        url,
-        options: Options(responseType: ResponseType.bytes),
-      );
-      if (response.data != null) {
-        _logoBytes = Uint8List.fromList(response.data!);
-        debugPrint('Logo fetched and cached successfully: $url');
+      final file = File(url);
+      if (await file.exists()) {
+        _logoBytes = await file.readAsBytes();
         notifyListeners();
+        return;
+      }
+      if (url.startsWith('http')) {
+        final response = await Dio().get<List<int>>(
+          url,
+          options: Options(responseType: ResponseType.bytes),
+        );
+        if (response.data != null) {
+          _logoBytes = Uint8List.fromList(response.data!);
+          debugPrint('Logo fetched and cached successfully: $url');
+          notifyListeners();
+        }
       }
     } catch (e) {
       debugPrint('Error fetching logo: $e');

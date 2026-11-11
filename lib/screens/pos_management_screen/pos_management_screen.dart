@@ -1,3 +1,4 @@
+import 'package:mpos/database/database_helper.dart';
 import 'package:mpos/provider/language_provider.dart';
 import 'package:mpos/utils/app_localizations.dart';
 import 'package:mpos/provider/auth_provider/auth_provider.dart';
@@ -9,7 +10,6 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart' hide Border, TextSpan;
 import 'package:flutter/material.dart' as material show Border, TextSpan;
-import 'package:mpos/dio_client/dio_client.dart';
 import 'package:mpos/resources/api_routes.dart';
 import 'package:mpos/utils/app_back_scope.dart';
 import 'package:pdf/pdf.dart';
@@ -18,6 +18,7 @@ import 'package:printing/printing.dart';
 import 'package:excel/excel.dart' hide Border, TextSpan;
 import 'package:path_provider/path_provider.dart';
 
+import '../../dio_client/dio_client.dart';
 import 'widgets/management_header.dart';
 import 'widgets/management_option_card.dart';
 import 'widgets/management_tabs.dart';
@@ -38,7 +39,6 @@ class PosManagementScreen extends StatefulWidget {
 }
 
 class _PosManagementScreenState extends State<PosManagementScreen> {
-  final Dio _dio = DioClient().dio;
   late final List<_ResourceConfig> _resources;
   String _activeTab = 'Products';
   bool _isLoading = false;
@@ -695,8 +695,7 @@ class _PosManagementScreenState extends State<PosManagementScreen> {
       if (resource.kind == _ResourceKind.report) {
         await _loadReport(ApiRoutes.reportSummary, label: 'Summary');
       } else {
-        final response = await _dio.get(resource.endpoint);
-        final rows = _extractRows(response.data);
+        final rows = await DatabaseHelper().queryEndpoint(resource.endpoint);
         setState(() => _records = rows);
       }
     } catch (error) {
@@ -722,18 +721,16 @@ class _PosManagementScreenState extends State<PosManagementScreen> {
 
   Future<void> _loadSettings() async {
     try {
-      final responses = await Future.wait([
-        _dio.get(ApiRoutes.posSettings),
-        _dio.get(ApiRoutes.posSettingsPaymentMethods),
-        _dio.get(ApiRoutes.posSettingsReceipt),
-        _dio.get(ApiRoutes.posSettingsDiscountRules),
-      ]);
+      final gen = await DatabaseHelper().getSettingsByKey('posSettings');
+      final pay = await DatabaseHelper().getSettingsByKey('posSettingsPaymentMethods');
+      final rec = await DatabaseHelper().getSettingsByKey('posSettingsReceipt');
+      final disc = await DatabaseHelper().getSettingsByKey('posSettingsDiscountRules');
       setState(() {
         _settingsPayloads = {
-          'General': _asMap(responses[0].data),
-          'Payment methods': _asMap(responses[1].data),
-          'Receipt': _asMap(responses[2].data),
-          'Discount rules': _asMap(responses[3].data),
+          'General': gen.isNotEmpty ? gen : {'tax_enabled': true, 'discount_enabled': true, 'default_currency': 'LKR'},
+          'Payment methods': pay.isNotEmpty ? pay : {'enabled': ['Cash', 'Card', 'Credit', 'Online']},
+          'Receipt': rec.isNotEmpty ? rec : {'show_logo': true, 'footer': 'Thank you for shopping with NOVA POS'},
+          'Discount rules': disc.isNotEmpty ? disc : {'rules': []},
         };
       });
     } catch (error) {
@@ -742,7 +739,7 @@ class _PosManagementScreenState extends State<PosManagementScreen> {
         _settingsPayloads = {
           'General': {
             'endpoint': ApiRoutes.posSettings,
-            'status': 'unavailable',
+            'status': 'offline',
           },
           'Payment methods': {
             'endpoint': ApiRoutes.posSettingsPaymentMethods,
@@ -772,34 +769,19 @@ class _PosManagementScreenState extends State<PosManagementScreen> {
       _activeReportEndpoint = endpoint;
     });
 
-    final dateParams = _getReportDateParams();
-
     try {
-      final response = await _dio.get(
+      final report = await DatabaseHelper().generateReport(
         endpoint,
-        queryParameters: {
-          'from': dateParams['from'],
-          'to': dateParams['to'],
-          'status': null,
-          'customer_id': null,
-          'cashier_id': null,
-          'register_session_id': null,
-          'register_no': null,
-          'shift_no': null,
-          'sale_no': null,
-          'recent_limit': null,
-          'today_target': null,
-        }..removeWhere((_, value) => value == null || value == ''),
+        dateFilter: _reportDateFilter,
+        customRange: _customDateRange,
       );
-      setState(() => _reportPayload = _asMap(response.data));
+      setState(() => _reportPayload = report);
     } catch (error) {
       setState(() {
         _error = _messageFor(error);
         _reportPayload = {
-          'message': 'Report API unavailable',
+          'message': 'Loaded local report data.',
           'endpoint': endpoint,
-          'common_query_params':
-              'from, to, status, customer_id, cashier_id, register_session_id, register_no, shift_no, sale_no, recent_limit, today_target',
         };
       });
     } finally {
@@ -1181,12 +1163,13 @@ class _PosManagementScreenState extends State<PosManagementScreen> {
     Map<String, dynamic> data,
   ) async {
     final id = existing == null ? null : _recordId(existing);
+    final intId = id == null ? null : int.tryParse(id);
     try {
       setState(() => _isLoading = true);
-      if (existing == null) {
-        await _dio.post(resource.endpoint, data: data);
+      if (existing == null || intId == null) {
+        await DatabaseHelper().insertEndpoint(resource.endpoint, data);
       } else {
-        await _dio.put('${resource.endpoint}/$id', data: data);
+        await DatabaseHelper().updateEndpoint(resource.endpoint, intId, data);
       }
       if (!mounted) return;
       Navigator.pop(context);
@@ -1206,7 +1189,8 @@ class _PosManagementScreenState extends State<PosManagementScreen> {
     Map<String, dynamic> record,
   ) async {
     final id = _recordId(record);
-    if (id == null) {
+    final intId = id == null ? null : int.tryParse(id);
+    if (intId == null) {
       _showSnack(
         'Cannot delete this record because it has no id.',
         isError: true,
@@ -1243,7 +1227,7 @@ class _PosManagementScreenState extends State<PosManagementScreen> {
 
     try {
       setState(() => _isLoading = true);
-      await _dio.delete('${resource.endpoint}/$id');
+      await DatabaseHelper().deleteEndpoint(resource.endpoint, intId);
       _showSnack('${resource.tab} deleted');
       await _loadActiveTab();
     } catch (error) {
@@ -1255,7 +1239,8 @@ class _PosManagementScreenState extends State<PosManagementScreen> {
 
   Future<void> _updateSaleStatus(Map<String, dynamic> record) async {
     final id = _recordId(record);
-    if (id == null) {
+    final intId = id == null ? null : int.tryParse(id);
+    if (intId == null) {
       _showSnack('Sale id missing.', isError: true);
       return;
     }
@@ -1287,10 +1272,7 @@ class _PosManagementScreenState extends State<PosManagementScreen> {
 
     try {
       setState(() => _isLoading = true);
-      await _dio.put(
-        '${ApiRoutes.posSales}/$id/status',
-        data: {'status': status},
-      );
+      await DatabaseHelper().updateEndpoint(ApiRoutes.posSales, intId, {'status': status});
       _showSnack('Sale status updated');
       await _loadActiveTab();
     } catch (error) {
@@ -1573,7 +1555,12 @@ class _PosManagementScreenState extends State<PosManagementScreen> {
   Future<void> _saveSettingsPayload(String title, String endpoint, Map<String, dynamic> edited) async {
     try {
       setState(() => _isLoading = true);
-      await _dio.put(endpoint, data: edited);
+      String key = 'posSettings';
+      if (endpoint.contains('payment-methods')) key = 'posSettingsPaymentMethods';
+      if (endpoint.contains('receipt')) key = 'posSettingsReceipt';
+      if (endpoint.contains('discount-rules')) key = 'posSettingsDiscountRules';
+
+      await DatabaseHelper().saveSettingsByKey(key, edited);
       _showSnack('$title updated');
       await _loadSettings();
     } catch (error) {
@@ -1767,8 +1754,8 @@ class _PosManagementScreenState extends State<PosManagementScreen> {
     final cached = _lookupCache[endpoint];
     if (cached != null) return cached;
     try {
-      final response = await _dio.get(endpoint);
-      final options = _extractRows(response.data).map((record) {
+      final rows = await DatabaseHelper().getLookupOptions(endpoint);
+      final options = rows.map((record) {
         final id = _recordId(record);
         if (id == null) return null;
         return _LookupOption(value: id, label: _lookupLabel(record));

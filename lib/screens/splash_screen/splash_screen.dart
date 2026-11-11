@@ -1,6 +1,5 @@
 import 'package:mpos/utils/app_localizations.dart';
 import 'dart:async';
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mpos/app_theme/app_theme.dart';
@@ -60,12 +59,9 @@ class _NovaSplashSelectorState extends State<NovaSplashSelector>
     _startProgressLoader();
     final splashProvider = Provider.of<SplashProvider>(context, listen: false);
     try {
-      Response response = await splashProvider.verifyConnection();
-      if (response.statusCode != 200) {
-        throw Exception('Failed to verify connection: ${response.statusCode}');
-      }
+      await splashProvider.verifyConnection();
     } catch (e) {
-      print('Continuing in offline demo mode: $e');
+      debugPrint('Continuing in offline mode: $e');
     }
 
     await Future.delayed(const Duration(milliseconds: 900));

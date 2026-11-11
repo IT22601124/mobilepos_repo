@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:mpos/utils/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -85,12 +87,18 @@ class _PosPaymentSuccessScreenState extends State<PosPaymentSuccessScreen> {
   Future<Uint8List?> _fetchLogoBytes(String url) async {
     if (url.isEmpty) return null;
     try {
-      final response = await Dio().get<List<int>>(
-        url,
-        options: Options(responseType: ResponseType.bytes),
-      );
-      if (response.data != null) {
-        return Uint8List.fromList(response.data!);
+      final file = File(url);
+      if (await file.exists()) {
+        return await file.readAsBytes();
+      }
+      if (url.startsWith('http')) {
+        final response = await Dio().get<List<int>>(
+          url,
+          options: Options(responseType: ResponseType.bytes),
+        );
+        if (response.data != null) {
+          return Uint8List.fromList(response.data!);
+        }
       }
     } catch (e) {
       debugPrint('Error fetching logo: $e');

@@ -1,9 +1,8 @@
 import 'package:mpos/utils/app_localizations.dart';
 import 'package:mpos/utils/custom_snackbar.dart';
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:mpos/dio_client/dio_client.dart';
+import 'package:mpos/database/database_helper.dart';
 import 'package:mpos/resources/api_routes.dart';
 import 'package:mpos/utils/app_back_scope.dart';
 
@@ -15,7 +14,6 @@ class StoreManagementScreen extends StatefulWidget {
 }
 
 class _StoreManagementScreenState extends State<StoreManagementScreen> {
-  final Dio _dio = DioClient().dio;
   final ImagePicker _imagePicker = ImagePicker();
   final _formKey = GlobalKey<FormState>();
 
@@ -61,19 +59,9 @@ class _StoreManagementScreenState extends State<StoreManagementScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final response = await _dio.get(ApiRoutes.storeProfile);
-      final data = _asMap(response.data);
-      final profile = _extractStoreProfile(data);
-
+      final profile = await DatabaseHelper().getStoreProfile();
       setState(() => _profile = profile.isEmpty ? null : profile);
       _fillForm(_profile);
-    } on DioException catch (error) {
-      if (error.response?.statusCode == 404) {
-        setState(() => _profile = null);
-        _fillForm(null);
-      } else {
-        _showSnack(_messageFor(error), isError: true);
-      }
     } catch (error) {
       _showSnack(error.toString(), isError: true);
     } finally {
@@ -116,23 +104,15 @@ class _StoreManagementScreenState extends State<StoreManagementScreen> {
 
     try {
       setState(() => _isSaving = true);
-      final response = _profile == null
-          ? await _dio.post(ApiRoutes.storeProfile, data: payload)
-          : await _dio.put(ApiRoutes.storeProfile, data: payload);
-      final data = _asMap(response.data);
-      final profile = _extractStoreProfile(data);
-      if (profile.isNotEmpty) {
-        setState(() => _profile = profile);
-        _fillForm(profile);
-      }
-      _showSnack(context.tr('store_profile_saved'));
+      await DatabaseHelper().saveStoreProfile(payload);
+      setState(() => _profile = payload);
+      _showSnack('Store profile saved locally!');
     } catch (error) {
-      _showSnack(_messageFor(error), isError: true);
+      _showSnack('Failed to save store profile.', isError: true);
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
   }
-
   Future<void> _uploadLogo() async {
     final picked = await _imagePicker.pickImage(
       source: ImageSource.gallery,
@@ -142,27 +122,13 @@ class _StoreManagementScreenState extends State<StoreManagementScreen> {
 
     try {
       setState(() => _isUploadingLogo = true);
-      final formData = FormData.fromMap({
-        'logo': await MultipartFile.fromFile(
-          picked.path,
-          filename: picked.name,
-        ),
-      });
-      final response = await _dio.post(
-        ApiRoutes.storeProfileLogo,
-        data: formData,
-        options: Options(contentType: 'multipart/form-data'),
-      );
-      final data = _asMap(response.data);
-      final profile = _extractStoreProfile(data);
-      if (profile.isNotEmpty) {
-        setState(() => _profile = profile);
-      } else {
-        await _loadProfile();
-      }
-      _showSnack(context.tr('store_logo_uploaded'));
+      final profile = await DatabaseHelper().getStoreProfile();
+      profile['logo_path'] = picked.path;
+      await DatabaseHelper().saveStoreProfile(profile);
+      setState(() => _profile = profile);
+      _showSnack('Store logo updated!');
     } catch (error) {
-      _showSnack(_messageFor(error), isError: true);
+      _showSnack('Failed to update logo', isError: true);
     } finally {
       if (mounted) setState(() => _isUploadingLogo = false);
     }
@@ -171,16 +137,14 @@ class _StoreManagementScreenState extends State<StoreManagementScreen> {
   String _logoUrl(Map<String, dynamic>? profile) {
     if (profile == null) return '';
 
+    final logoPath = profile['logo_path']?.toString() ?? '';
+    if (logoPath.isNotEmpty) return logoPath;
+
     final logoUrl = profile['logo_url']?.toString() ?? '';
     final logo = profile['logo']?.toString() ?? '';
 
-    if (logoUrl.isNotEmpty) {
-      return logoUrl.replaceFirst('http://localhost:5000', ApiRoutes.serverUrl);
-    }
-    if (logo.startsWith('http')) {
-      return logo.replaceFirst('http://localhost:5000', ApiRoutes.serverUrl);
-    }
-    if (logo.startsWith('/uploads')) return '${ApiRoutes.serverUrl}$logo';
+    if (logoUrl.isNotEmpty) return logoUrl;
+    if (logo.isNotEmpty) return logo;
 
     return '';
   }
@@ -210,16 +174,6 @@ class _StoreManagementScreenState extends State<StoreManagementScreen> {
     if (['true', '1', 'active', 'yes'].contains(text)) return true;
     if (['false', '0', 'inactive', 'no'].contains(text)) return false;
     return fallback;
-  }
-
-  String _messageFor(Object error) {
-    if (error is DioException) {
-      final status = error.response?.statusCode;
-      final data = error.response?.data;
-      if (status != null) return 'API $status: ${data ?? error.message}';
-      return error.message ?? 'Network request failed';
-    }
-    return error.toString();
   }
 
   void _showSnack(String message, {bool isError = false}) {

@@ -14,12 +14,16 @@ class DioClient {
   late final Dio dio;
 
   DioClient._internal() {
+    final validUrl = (ApiRoutes.baseUrl.startsWith('http://') || ApiRoutes.baseUrl.startsWith('https://'))
+        ? ApiRoutes.baseUrl
+        : 'http://localhost:5000/api/';
+
     dio = Dio(
       BaseOptions(
-        baseUrl: ApiRoutes.baseUrl,
-        connectTimeout: const Duration(seconds: 10),
-        receiveTimeout: const Duration(seconds: 10),
-        sendTimeout: const Duration(seconds: 10),
+        baseUrl: validUrl,
+        connectTimeout: const Duration(seconds: 5),
+        receiveTimeout: const Duration(seconds: 5),
+        sendTimeout: const Duration(seconds: 5),
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',

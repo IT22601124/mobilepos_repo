@@ -3,7 +3,7 @@ class ApiRoutes {
    //static const String serverUrl = 'http://172.29.137.110:5000';
   static const String serverUrl = 'https://mpos.studiorespectweddings.com';
   static const bool allowBadCertificates = true;
-  static const String baseUrl = '$serverUrl/api/';
+  static const String baseUrl = 'https://mpos.studiorespectweddings.com/api';
 
   static const String checkConnection = 'health';
   static const String register = 'auth';

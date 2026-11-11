@@ -1,11 +1,9 @@
 import 'package:mpos/utils/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:dio/dio.dart';
-import 'package:mpos/dio_client/dio_client.dart';
+import 'package:mpos/database/database_helper.dart';
 import 'package:mpos/provider/connectivity_provider.dart';
 import 'package:mpos/provider/sync_provider.dart';
-import 'package:mpos/resources/api_routes.dart';
 import 'package:provider/provider.dart';
 import 'package:mpos/screens/pos_screen/widgets/barcode_scanner_view.dart';
 import 'package:mpos/screens/pos_screen/widgets/card_tems.dart';
@@ -27,7 +25,6 @@ class PosTerminalScreen extends StatefulWidget {
 }
 
 class _PosTerminalScreenState extends State<PosTerminalScreen> {
-  final _dio = DioClient().dio;
   final _searchController = TextEditingController();
   final _searchFocusNode = FocusNode();
 
@@ -371,7 +368,8 @@ class _PosTerminalScreenState extends State<PosTerminalScreen> {
     if (cart.isEmpty) return;
 
     try {
-      await _dio.post(ApiRoutes.posSales, data: _salePayload('held'));
+      final payload = _salePayload('held');
+      await DatabaseHelper().insertSale(payload);
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
@@ -399,6 +397,7 @@ class _PosTerminalScreenState extends State<PosTerminalScreen> {
       'tax_total': tax,
       'tax_rate': taxRate,
       'grand_total': total,
+      'total': total,
       'paid_amount': 0,
       'balance_amount': total,
       'status': status,
@@ -449,20 +448,14 @@ class _PosTerminalScreenState extends State<PosTerminalScreen> {
   }
 
   Future<List<Map<String, dynamic>>> _loadHeldOrders() async {
-    final response = await _dio.get(
-      ApiRoutes.posSales,
-      queryParameters: {'status': 'held'},
-    );
-    return _extractRows(response.data);
+    final sales = await DatabaseHelper().getSales();
+    return sales.where((s) => s['status'] == 'held').toList();
   }
 
   Future<String> _deleteHeldOrder(dynamic saleId) async {
-    final response = await _dio.delete('${ApiRoutes.posSales}/$saleId');
-    final data = response.data;
-    if (data is Map && data['success'] == true) {
-      return data['message']?.toString() ?? 'Held order removed';
-    }
-    throw Exception('Failed to remove held order');
+    final db = await DatabaseHelper().database;
+    await db.delete('sales', where: 'id = ?', whereArgs: [saleId]);
+    return 'Held order removed';
   }
 
   void _resumeHeldOrder(Map<String, dynamic> sale) {
@@ -624,28 +617,28 @@ class _PosTerminalScreenState extends State<PosTerminalScreen> {
                         onRemove: () => updateQty(entry.key, 0),
                       ),
                     ),
-                  const SizedBox(height: 20),
-                  _SectionHeader(
-                    title: 'Products',
-                    subtitle: '${filteredProducts.length} items',
-                  ),
-                  const SizedBox(height: 10),
-                  ...filteredProducts.map(
-                    (product) {
-                      final cartItem = cart.firstWhere(
-                        (item) => item['sku'] == product['sku'],
-                        orElse: () => {},
-                      );
-                      final cartQty = (cartItem['qty'] as num?)?.toDouble() ?? 0.0;
-
-                      return ProductCard(
-                        product: product,
-                        cartQty: cartQty,
-                        onTap: () => addToCart(product),
-                      );
-                    },
-                  ),
-                  if (filteredProducts.isEmpty && !isLoading) const _NoProductsFound(),
+                  // const SizedBox(height: 20),
+                  // _SectionHeader(
+                  //   title: 'Products',
+                  //   subtitle: '${filteredProducts.length} items',
+                  // ),
+                  // const SizedBox(height: 10),
+                  // ...filteredProducts.map(
+                  //   (product) {
+                  //     final cartItem = cart.firstWhere(
+                  //       (item) => item['sku'] == product['sku'],
+                  //       orElse: () => {},
+                  //     );
+                  //     final cartQty = (cartItem['qty'] as num?)?.toDouble() ?? 0.0;
+                  //
+                  //     return ProductCard(
+                  //       product: product,
+                  //       cartQty: cartQty,
+                  //       onTap: () => addToCart(product),
+                  //     );
+                  //   },
+                  // ),
+                  // if (filteredProducts.isEmpty && !isLoading) const _NoProductsFound(),
                   const SizedBox(height: 20),
                 ],
               ),
@@ -1067,15 +1060,6 @@ class _HeldOrdersSheetState extends State<_HeldOrdersSheet> {
   }
 
   String _errorMessage(Object error) {
-    if (error is DioException) {
-      final data = error.response?.data;
-      if (data is Map) {
-        return data['error']?.toString() ??
-            data['message']?.toString() ??
-            'Failed to remove held order';
-      }
-      return error.message ?? 'Failed to remove held order';
-    }
     final text = error.toString();
     if (text.contains('error:')) return text.split('error:').last.trim();
     if (text.contains('message:')) return text.split('message:').last.trim();
