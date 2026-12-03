@@ -1,9 +1,10 @@
 import 'package:mpos/utils/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:mpos/database/database_helper.dart';
 import 'package:mpos/provider/printing_provider.dart';
+import 'package:mpos/utils/receipt_utils.dart';
 import 'package:provider/provider.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
 
 class PrintingOptionsScreen extends StatefulWidget {
   const PrintingOptionsScreen({super.key});
@@ -13,16 +14,122 @@ class PrintingOptionsScreen extends StatefulWidget {
 }
 
 class _PrintingOptionsScreenState extends State<PrintingOptionsScreen> {
+  PrinterRole _activeRole = PrinterRole.receipt;
+  final _db = DatabaseHelper();
+  
+  final _storeNameController = TextEditingController();
+  final _phoneController = TextEditingController();
+  final _footerController = TextEditingController();
+  
+  Map<String, dynamic>? _profile;
+  bool _isLoadingProfile = true;
+  bool _isSavingProfile = false;
+
   @override
   void initState() {
     super.initState();
+    _loadProfile();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkPermissions();
     });
   }
 
+  @override
+  void dispose() {
+    _storeNameController.dispose();
+    _phoneController.dispose();
+    _footerController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadProfile() async {
+    try {
+      final profile = await _db.getStoreProfile();
+
+      if (!mounted) return;
+      setState(() {
+        _profile = Map<String, dynamic>.from(profile);
+        _storeNameController.text = _profile?['store_name']?.toString() ?? '';
+        _phoneController.text = _profile?['phone']?.toString() ?? '';
+        _footerController.text = _profile?['receipt_footer']?.toString() ?? '';
+        _isLoadingProfile = false;
+      });
+    } catch (e) {
+      debugPrint('Error loading local profile: $e');
+      if (mounted) setState(() => _isLoadingProfile = false);
+    }
+  }
+
+  Future<void> _saveProfile() async {
+    setState(() => _isSavingProfile = true);
+    try {
+      final payload = {
+        ...(_profile ?? {}),
+        'store_name': _storeNameController.text.trim(),
+        'phone': _phoneController.text.trim(),
+        'receipt_footer': _footerController.text.trim(),
+      };
+      await _db.saveStoreProfile(payload);
+      _profile = payload;
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Receipt settings saved')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error saving settings: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSavingProfile = false);
+    }
+  }
+
+  void _showPreview() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Receipt Preview'),
+        content: SingleChildScrollView(
+          child: ReceiptPreviewWidget(
+            data: ReceiptData(
+              saleNo: 'POS-SAMPLE-001',
+              date: DateTime.now().toString().substring(0, 16),
+              customerName: 'Sample Customer',
+              paymentMethod: 'Cash',
+              items: [
+                {'name': 'Sample Product 1', 'qty': 2, 'price': 1500, 'unit_name': 'pcs'},
+                {'name': 'Sample Product 2', 'qty': 1, 'price': 3200, 'unit_name': 'pcs'},
+              ],
+              subtotal: 6200,
+              discount: 200,
+              tax: 300,
+              taxRate: 5,
+              total: 6300,
+              paid: 7000,
+              change: 700,
+              creditAmount: 0,
+              storeName: _storeNameController.text,
+              storeAddress: _profile?['address_line1'] ?? '',
+              storePhone: _phoneController.text,
+              receiptFooter: _footerController.text,
+              currencyCode: _profile?['currency_code'] ?? 'LKR',
+              logoBytes: context.read<PrintingProvider>().logoBytes,
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
+        ],
+      ),
+    );
+  }
+
   Future<void> _checkPermissions() async {
-    if (context.read<PrintingProvider>().connectionType == PrinterConnectionType.bluetooth) {
+    final provider = context.read<PrintingProvider>();
+    if (provider.connectionTypeForRole(_activeRole) == PrinterConnectionType.bluetooth) {
       Map<Permission, PermissionStatus> statuses = await [
         Permission.bluetoothScan,
         Permission.bluetoothConnect,
@@ -44,22 +151,83 @@ class _PrintingOptionsScreenState extends State<PrintingOptionsScreen> {
     final printingProvider = context.watch<PrintingProvider>();
     final theme = Theme.of(context);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(context.tr('printing_options'), style: const TextStyle(fontWeight: FontWeight.w800)),
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(context.tr('printing_options'), style: const TextStyle(fontWeight: FontWeight.w800)),
+          bottom: TabBar(
+            onTap: (index) {
+              setState(() {
+                _activeRole = index == 0 ? PrinterRole.receipt : PrinterRole.label;
+              });
+            },
+            tabs: const [
+              Tab(text: 'Receipt Printer'),
+              Tab(text: 'Label Printer'),
+            ],
+          ),
+        ),
+        body: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            _buildRoleHeader(printingProvider, theme),
+            const SizedBox(height: 12),
+            _buildConnectionSection(printingProvider, theme),
+            const SizedBox(height: 12),
+            _buildPaperSizeSection(printingProvider, theme),
+            const SizedBox(height: 12),
+            if (_activeRole == PrinterRole.receipt) ...[
+              _buildAutoPrintSection(printingProvider, theme),
+              const SizedBox(height: 12),
+              _buildReceiptCustomizationSection(theme),
+              const SizedBox(height: 20),
+            ],
+            _buildDeviceListSection(printingProvider, theme),
+            const SizedBox(height: 20),
+            _buildTestingSection(printingProvider, theme),
+          ],
+        ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+    );
+  }
+
+  Widget _buildRoleHeader(PrintingProvider provider, ThemeData theme) {
+    final isConnected = provider.isConnectedForRole(_activeRole);
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: isConnected ? Colors.green.withValues(alpha: 0.1) : theme.colorScheme.error.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: isConnected ? Colors.green : theme.colorScheme.error),
+      ),
+      child: Row(
         children: [
-          _buildConnectionSection(printingProvider, theme),
-          const SizedBox(height: 12),
-          _buildPaperSizeSection(printingProvider, theme),
-          const SizedBox(height: 12),
-          _buildAutoPrintSection(printingProvider, theme),
-          const SizedBox(height: 20),
-          _buildDeviceListSection(printingProvider, theme),
-          const SizedBox(height: 20),
-          _buildTestingSection(printingProvider, theme),
+          Icon(
+            isConnected ? Icons.check_circle : Icons.error_outline,
+            color: isConnected ? Colors.green : theme.colorScheme.error,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _activeRole == PrinterRole.receipt ? 'Receipt Printer Setup' : 'Label Printer Setup',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                Text(
+                  isConnected ? 'Connected and ready' : 'Not connected',
+                  style: TextStyle(fontSize: 12, color: isConnected ? Colors.green[700] : theme.colorScheme.error),
+                ),
+              ],
+            ),
+          ),
+          if (isConnected)
+            TextButton(
+              onPressed: () => provider.disconnect(_activeRole),
+              child: const Text('Disconnect', style: TextStyle(color: Colors.red)),
+            ),
         ],
       ),
     );
@@ -85,12 +253,12 @@ class _PrintingOptionsScreenState extends State<PrintingOptionsScreen> {
               spacing: 8,
               runSpacing: 8,
               children: sizes.map((width) {
-                final isSelected = provider.paperWidthMm == width;
+                final isSelected = provider.paperWidthMmForRole(_activeRole) == width;
                 return ChoiceChip(
                   label: Text('${width}mm'),
                   selected: isSelected,
                   onSelected: (selected) {
-                    if (selected) provider.setPaperWidth(width);
+                    if (selected) provider.setPaperWidth(_activeRole, width);
                   },
                 );
               }).toList(),
@@ -120,9 +288,9 @@ class _PrintingOptionsScreenState extends State<PrintingOptionsScreen> {
                 Expanded(
                   child: ChoiceChip(
                     label: Center(child: Text(context.tr('bluetooth'))),
-                    selected: provider.connectionType == PrinterConnectionType.bluetooth,
+                    selected: provider.connectionTypeForRole(_activeRole) == PrinterConnectionType.bluetooth,
                     onSelected: (selected) {
-                      if (selected) provider.setConnectionType(PrinterConnectionType.bluetooth);
+                      if (selected) provider.setConnectionType(_activeRole, PrinterConnectionType.bluetooth);
                     },
                   ),
                 ),
@@ -130,9 +298,9 @@ class _PrintingOptionsScreenState extends State<PrintingOptionsScreen> {
                 Expanded(
                   child: ChoiceChip(
                     label: Center(child: Text(context.tr('usb'))),
-                    selected: provider.connectionType == PrinterConnectionType.usb,
+                    selected: provider.connectionTypeForRole(_activeRole) == PrinterConnectionType.usb,
                     onSelected: (selected) {
-                      if (selected) provider.setConnectionType(PrinterConnectionType.usb);
+                      if (selected) provider.setConnectionType(_activeRole, PrinterConnectionType.usb);
                     },
                   ),
                 ),
@@ -161,8 +329,68 @@ class _PrintingOptionsScreenState extends State<PrintingOptionsScreen> {
     );
   }
 
+  Widget _buildReceiptCustomizationSection(ThemeData theme) {
+    if (_isLoadingProfile) {
+      return const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()));
+    }
+
+    return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: theme.dividerColor),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Receipt Customization', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                TextButton.icon(
+                  onPressed: _showPreview,
+                  icon: const Icon(Icons.visibility_outlined, size: 18),
+                  label: const Text('Preview'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _storeNameController,
+              decoration: const InputDecoration(labelText: 'Store Name', border: OutlineInputBorder()),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _phoneController,
+              decoration: const InputDecoration(labelText: 'Phone', border: OutlineInputBorder()),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _footerController,
+              maxLines: 2,
+              decoration: const InputDecoration(labelText: 'Receipt Footer', border: OutlineInputBorder()),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: _isSavingProfile ? null : _saveProfile,
+                icon: _isSavingProfile 
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.save_outlined),
+                label: const Text('Save Customization'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildDeviceListSection(PrintingProvider provider, ThemeData theme) {
-    final devices = provider.connectionType == PrinterConnectionType.bluetooth
+    final devices = provider.connectionTypeForRole(_activeRole) == PrinterConnectionType.bluetooth
         ? provider.bluetoothDevices
         : provider.usbDevices;
 
@@ -186,7 +414,7 @@ class _PrintingOptionsScreenState extends State<PrintingOptionsScreen> {
                 else
                   IconButton(
                     icon: const Icon(Icons.refresh),
-                    onPressed: () => provider.scanDevices(),
+                    onPressed: () => provider.scanDevices(_activeRole),
                   ),
               ],
             ),
@@ -212,16 +440,18 @@ class _PrintingOptionsScreenState extends State<PrintingOptionsScreen> {
                 final String name = (device is BluetoothPrinter ? device.deviceName : (device as UsbPrinter).deviceName) ?? 'Unknown Device';
                 final String address = (device is BluetoothPrinter ? device.address : (device as UsbPrinter).address) ?? '';
                 
-                final isSelected = (device is BluetoothPrinter && provider.selectedBluetoothPrinter?.address == device.address) ||
-                                   (device is UsbPrinter && provider.selectedUsbPrinter?.address == device.address);
+                final selectedDevice = provider.selectedPrinter(_activeRole);
+                final isSelected = selectedDevice != null && 
+                    ((device is BluetoothPrinter && selectedDevice is BluetoothPrinter && selectedDevice.address == device.address) ||
+                     (device is UsbPrinter && selectedDevice is UsbPrinter && selectedDevice.address == device.address));
 
                 return ListTile(
                   title: Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
                   subtitle: Text(address),
-                  trailing: isSelected && provider.isConnected
+                  trailing: isSelected && provider.isConnectedForRole(_activeRole)
                       ? const Icon(Icons.check_circle, color: Colors.green)
                       : null,
-                  onTap: () => provider.connect(device),
+                  onTap: () => provider.connect(_activeRole, device),
                 );
               },
             ),
@@ -231,12 +461,13 @@ class _PrintingOptionsScreenState extends State<PrintingOptionsScreen> {
   }
 
   Widget _buildTestingSection(PrintingProvider provider, ThemeData theme) {
+    final isConnected = provider.isConnectedForRole(_activeRole);
     return Column(
       children: [
         ElevatedButton.icon(
-          onPressed: provider.isConnected ? () => provider.testPrint() : null,
+          onPressed: isConnected ? () => provider.testPrint(_activeRole) : null,
           icon: const Icon(Icons.print),
-          label: Text(context.tr('print_test_page')),
+          label: Text('Print Test (${_activeRole == PrinterRole.receipt ? 'Receipt' : 'Label'})'),
           style: ElevatedButton.styleFrom(
             minimumSize: const Size(double.infinity, 50),
             backgroundColor: theme.colorScheme.primary,
@@ -244,7 +475,7 @@ class _PrintingOptionsScreenState extends State<PrintingOptionsScreen> {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
         ),
-        if (!provider.isConnected)
+        if (!isConnected)
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(

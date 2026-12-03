@@ -5,11 +5,11 @@ import 'package:mpos/provider/auth_provider/auth_provider.dart';
 import 'package:provider/provider.dart';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart' hide Border, TextSpan;
 import 'package:flutter/material.dart' as material show Border, TextSpan;
+import 'package:flutter/services.dart';
 import 'package:mpos/resources/api_routes.dart';
 import 'package:mpos/utils/app_back_scope.dart';
 import 'package:pdf/pdf.dart';
@@ -74,7 +74,10 @@ class _PosManagementScreenState extends State<PosManagementScreen> {
   List<String> get _tabs => _resources.map((item) => item.tab).toList();
 
   _ResourceConfig get _activeResource {
-    return _resources.firstWhere((item) => item.tab == _activeTab);
+    return _resources.firstWhere(
+      (item) => item.tab == _activeTab,
+      orElse: () => _resources.first,
+    );
   }
 
   List<_ResourceConfig> _buildResources() {
@@ -501,74 +504,76 @@ class _PosManagementScreenState extends State<PosManagementScreen> {
         ],
         sample: [],
       ),
-      _ResourceConfig(
-        tab: 'Branches',
-        title: 'Branches',
-        subtitle: 'Branch name, code, contact details and status.',
-        endpoint: ApiRoutes.branches,
-        icon: Icons.store_mall_directory_outlined,
-        color: _green,
-        fields: const [
-          _FieldConfig('name', 'Branch name', required: true),
-          _FieldConfig('code', 'Branch code'),
-          _FieldConfig('phone', 'Phone', keyboardType: TextInputType.phone),
-          _FieldConfig(
-            'email',
-            'Email',
-            keyboardType: TextInputType.emailAddress,
-          ),
-          _FieldConfig('address', 'Address'),
-          _FieldConfig('status', 'Status', options: _statusOptions),
-        ],
-        sample: [],
-      ),
-      _ResourceConfig(
-        tab: 'Roles',
-        title: 'Roles',
-        subtitle: 'Backend roles used by cashiers, admins and managers.',
-        endpoint: ApiRoutes.roles,
-        icon: Icons.admin_panel_settings_outlined,
-        color: _pink,
-        fields: const [
-          _FieldConfig('name', 'Role name', required: true),
-          _FieldConfig('role_name', 'Role display name'),
-          _FieldConfig('description', 'Description'),
-          _FieldConfig('status', 'Status', options: _statusOptions),
-        ],
-        sample: [],
-      ),
-      _ResourceConfig(
-        tab: 'Users',
-        title: 'Backend users',
-        subtitle: 'View authenticated backend users and cashier accounts.',
-        endpoint: ApiRoutes.authUsers,
-        icon: Icons.verified_user_outlined,
-        color: _blue,
-        fields: const [
-          _FieldConfig('name', 'Full name', required: true),
-          _FieldConfig('phone', 'Phone', keyboardType: TextInputType.phone, required: true),
-          _FieldConfig('email', 'Email', keyboardType: TextInputType.emailAddress, required: true),
-          _FieldConfig('password', 'Password'),
-          _FieldConfig(
-            'role_id',
-            'Role',
-            keyboardType: TextInputType.number,
-            required: true,
-            lookupEndpoint: ApiRoutes.roles,
-          ),
-          _FieldConfig(
-            'branch_id',
-            'Branch',
-            keyboardType: TextInputType.number,
-            lookupEndpoint: ApiRoutes.branches,
-          ),
-          _FieldConfig('status', 'Status', options: _statusOptions),
-        ],
-        canCreate: isSuperAdmin,
-        canEdit: isSuperAdmin,
-        canDelete: isSuperAdmin,
-        sample: [],
-      ),
+      if (isSuperAdmin) ...[
+        _ResourceConfig(
+          tab: 'Branches',
+          title: 'Branches',
+          subtitle: 'Branch name, code, contact details and status.',
+          endpoint: ApiRoutes.branches,
+          icon: Icons.store_mall_directory_outlined,
+          color: _green,
+          fields: const [
+            _FieldConfig('name', 'Branch name', required: true),
+            _FieldConfig('code', 'Branch code'),
+            _FieldConfig('phone', 'Phone', keyboardType: TextInputType.phone),
+            _FieldConfig(
+              'email',
+              'Email',
+              keyboardType: TextInputType.emailAddress,
+            ),
+            _FieldConfig('address', 'Address'),
+            _FieldConfig('status', 'Status', options: _statusOptions),
+          ],
+          sample: [],
+        ),
+        _ResourceConfig(
+          tab: 'Roles',
+          title: 'Roles',
+          subtitle: 'Backend roles used by cashiers, admins and managers.',
+          endpoint: ApiRoutes.roles,
+          icon: Icons.admin_panel_settings_outlined,
+          color: _pink,
+          fields: const [
+            _FieldConfig('name', 'Role name', required: true),
+            _FieldConfig('role_name', 'Role display name'),
+            _FieldConfig('description', 'Description'),
+            _FieldConfig('status', 'Status', options: _statusOptions),
+          ],
+          sample: [],
+        ),
+        _ResourceConfig(
+          tab: 'Users',
+          title: 'Backend users',
+          subtitle: 'View authenticated backend users and cashier accounts.',
+          endpoint: ApiRoutes.authUsers,
+          icon: Icons.verified_user_outlined,
+          color: _blue,
+          fields: const [
+            _FieldConfig('name', 'Full name', required: true),
+            _FieldConfig('phone', 'Phone', keyboardType: TextInputType.phone, required: true),
+            _FieldConfig('email', 'Email', keyboardType: TextInputType.emailAddress, required: true),
+            _FieldConfig('password', 'Password'),
+            _FieldConfig(
+              'role_id',
+              'Role',
+              keyboardType: TextInputType.number,
+              required: true,
+              lookupEndpoint: ApiRoutes.roles,
+            ),
+            _FieldConfig(
+              'branch_id',
+              'Branch',
+              keyboardType: TextInputType.number,
+              lookupEndpoint: ApiRoutes.branches,
+            ),
+            _FieldConfig('status', 'Status', options: _statusOptions),
+          ],
+          canCreate: isSuperAdmin,
+          canEdit: isSuperAdmin,
+          canDelete: isSuperAdmin,
+          sample: [],
+        ),
+      ],
       _ResourceConfig(
         tab: 'POS sales',
         title: 'POS sales',
@@ -1171,6 +1176,7 @@ class _PosManagementScreenState extends State<PosManagementScreen> {
       } else {
         await DatabaseHelper().updateEndpoint(resource.endpoint, intId, data);
       }
+      _lookupCache.remove(resource.endpoint);
       if (!mounted) return;
       Navigator.pop(context);
       _showSnack(
@@ -1621,31 +1627,177 @@ class _PosManagementScreenState extends State<PosManagementScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Theme.of(context).cardColor,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(12))),
-      builder: (_) {
-        return DraggableScrollableSheet(
-          expand: false, initialChildSize: 0.65, maxChildSize: 0.9, minChildSize: 0.35,
-          builder: (_, controller) {
-            return ListView(
-              controller: controller, padding: const EdgeInsets.all(18),
-              children: [
-                Text(resource.title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-                const SizedBox(height: 14),
-                ...record.entries.map((entry) => _DetailRow(label: _label(entry.key), value: _display(entry.value))),
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        return _RecordDetailsSheet(
+          resource: resource,
+          record: record,
+          formatLabel: _label,
+          formatDisplay: _display,
+          onCopy: (label, text) {
+            Clipboard.setData(ClipboardData(text: text));
+            _showSnack('$label copied');
+          },
+          onEdit: resource.canEdit
+              ? () {
+                  Navigator.pop(sheetContext);
+                  _showForm(resource, record: record);
+                }
+              : null,
+          onDelete: resource.canDelete
+              ? () {
+                  Navigator.pop(sheetContext);
+                  _deleteRecord(resource, record);
+                }
+              : null,
+        );
+      },
+    );
+  }
+
+  bool _supportsQuickAdd(_FieldConfig field) {
+    return field.key == 'category_id' ||
+        field.key == 'brand_id' ||
+        field.key == 'unit_id';
+  }
+
+  Future<String?> _showQuickAddLookupDialog(_FieldConfig field) async {
+    final endpoint = field.lookupEndpoint;
+    if (endpoint == null) return null;
+
+    final isUnit = field.key == 'unit_id';
+    final title = field.key == 'category_id'
+        ? 'Add Category'
+        : field.key == 'brand_id'
+            ? 'Add Brand'
+            : 'Add Unit';
+    final nameHint = field.key == 'category_id'
+        ? 'e.g. Snacks'
+        : field.key == 'brand_id'
+            ? 'e.g. Unilever'
+            : 'e.g. Litre';
+
+    final nameController = TextEditingController();
+    final secondController = TextEditingController();
+    String? errorText;
+
+    final createdId = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (dialogContext, setDialogState) {
+            return AlertDialog(
+              title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: nameController,
+                    autofocus: true,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: InputDecoration(
+                      labelText: '${field.label} name *',
+                      hintText: nameHint,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: secondController,
+                    decoration: InputDecoration(
+                      labelText: isUnit ? 'Short name *' : 'Description (optional)',
+                      hintText: isUnit ? 'e.g. L, Pcs, Kg' : 'Short description',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
+                  ),
+                  if (errorText != null) ...[
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        errorText!,
+                        style: TextStyle(
+                          color: Theme.of(dialogContext).colorScheme.error,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: Text(context.tr('close')),
+                ),
+                ElevatedButton(
+                  onPressed: () async {
+                    final name = nameController.text.trim();
+                    final second = secondController.text.trim();
+                    if (name.isEmpty) {
+                      setDialogState(() => errorText = '${field.label} name is required');
+                      return;
+                    }
+                    if (isUnit && second.isEmpty) {
+                      setDialogState(() => errorText = 'Short name is required');
+                      return;
+                    }
+                    try {
+                      final existingRows = await DatabaseHelper().queryEndpoint(endpoint);
+                      final duplicate = existingRows.any(
+                        (row) => (row['name']?.toString().trim().toLowerCase() ?? '') == name.toLowerCase(),
+                      );
+                      if (duplicate) {
+                        setDialogState(() => errorText = '${field.label} "$name" already exists');
+                        return;
+                      }
+                      final payload = <String, dynamic>{
+                        'name': name,
+                        'status': 1,
+                        if (isUnit)
+                          'short_name': second
+                        else if (second.isNotEmpty)
+                          'description': second,
+                      };
+                      final newId = await DatabaseHelper().insertEndpoint(endpoint, payload);
+                      _lookupCache.remove(endpoint);
+                      if (dialogContext.mounted) {
+                        Navigator.pop(dialogContext, newId.toString());
+                      }
+                    } catch (e) {
+                      setDialogState(() => errorText = _messageFor(e));
+                    }
+                  },
+                  child: Text(context.tr('save')),
+                ),
               ],
             );
           },
         );
       },
     );
+
+    Future<void>.delayed(const Duration(milliseconds: 300), () {
+      nameController.dispose();
+      secondController.dispose();
+    });
+
+    return createdId;
   }
 
   Future<void> _showForm(_ResourceConfig resource, {Map<String, dynamic>? record}) async {
     final lookupOptions = <String, List<_LookupOption>>{};
     for (final field in resource.fields) {
       final endpoint = field.lookupEndpoint;
-      if (endpoint != null) lookupOptions[field.key] = await _lookupOptions(endpoint);
+      if (endpoint != null) {
+        _lookupCache.remove(endpoint);
+        lookupOptions[field.key] = await _lookupOptions(endpoint);
+      }
     }
     if (!mounted) return;
     final controllers = {
@@ -1655,79 +1807,107 @@ class _PosManagementScreenState extends State<PosManagementScreen> {
       context: context, isScrollControlled: true, backgroundColor: Theme.of(context).cardColor,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(12))),
       builder: (_) {
-        return SafeArea(
-          top: false,
-          child: Padding(
-            padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-            child: SizedBox(
-              height: MediaQuery.of(context).size.height * 0.92,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 14, 8, 10),
-                    child: Row(
-                      children: [
-                        Container(
-                          height: 38, width: 38,
-                          decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(6)),
-                          child: Icon(resource.icon, color: resource.color, size: 21),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(record == null ? '${context.tr('add')} ${context.tr(resource.tab.toLowerCase().replaceAll(' ', '_'))}' : '${context.tr('update')} ${context.tr(resource.tab.toLowerCase().replaceAll(' ', '_'))}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-                              Text(context.tr('${resource.tab.toLowerCase().replaceAll(' ', '_')}_subtitle'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF6B7280), fontSize: 12)),
-                            ],
-                          ),
-                        ),
-                        IconButton(tooltip: context.tr('close'), onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
-                      ],
-                    ),
-                  ),
-                  const Divider(height: 1),
-                  Expanded(
-                    child: ListView(
-                      padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
-                      children: [
-                        if (resource.tab == 'Products') const _FormHintCard(message: 'Choose category, brand and unit by name. The app will send the correct IDs to the backend.'),
-                        ...resource.fields.map((field) {
-                          final fieldOptions = field.options.map((option) => _LookupOption(value: option.value, label: option.label)).toList();
-                          return _FormInput(fieldKey: field.key, label: field.label, controller: controllers[field.key]!, keyboardType: field.keyboardType, required: field.required, options: lookupOptions[field.key] ?? fieldOptions);
-                        }),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
-                    decoration: BoxDecoration(color: Theme.of(context).cardColor),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        onPressed: () {
-                          final data = <String, dynamic>{};
-                          for (final field in resource.fields) {
-                            final value = controllers[field.key]!.text.trim();
-                            if (field.required && value.isEmpty) { _showSnack('${context.tr(field.key.toLowerCase())} ${context.tr('is_required_lower')}', isError: true); return; }
-                            if (value.isNotEmpty) data[field.key] = _fieldValue(field, value);
-                          }
-                          _saveRecord(resource, record, data);
-                        },
-                        icon: const Icon(Icons.save_outlined), label: Text(record == null ? context.tr('save') : context.tr('update')),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Theme.of(context).colorScheme.primary,
-                          foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                          padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        return StatefulBuilder(
+          builder: (sheetContext, setSheetState) {
+            return SafeArea(
+              top: false,
+              child: Padding(
+                padding: EdgeInsets.only(bottom: MediaQuery.of(sheetContext).viewInsets.bottom),
+                child: SizedBox(
+                  height: MediaQuery.of(sheetContext).size.height * 0.92,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(18, 14, 8, 10),
+                        child: Row(
+                          children: [
+                            Container(
+                              height: 38, width: 38,
+                              decoration: BoxDecoration(color: Theme.of(sheetContext).colorScheme.surface, borderRadius: BorderRadius.circular(6)),
+                              child: Icon(resource.icon, color: resource.color, size: 21),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(record == null ? '${context.tr('add')} ${context.tr(resource.tab.toLowerCase().replaceAll(' ', '_'))}' : '${context.tr('update')} ${context.tr(resource.tab.toLowerCase().replaceAll(' ', '_'))}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+                                  Text(context.tr('${resource.tab.toLowerCase().replaceAll(' ', '_')}_subtitle'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF6B7280), fontSize: 12)),
+                                ],
+                              ),
+                            ),
+                            IconButton(tooltip: context.tr('close'), onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close)),
+                          ],
                         ),
                       ),
-                    ),
+                      const Divider(height: 1),
+                      Expanded(
+                        child: ListView(
+                          padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+                          children: [
+                            if (resource.tab == 'Products' || resource.tab == 'Stocks')
+                              const _FormHintCard(message: 'Choose a category, brand, or unit — or tap + beside any field to add a new one.'),
+                            ...resource.fields.map((field) {
+                              final fieldOptions = field.options.map((option) => _LookupOption(value: option.value, label: option.label)).toList();
+                              final canQuickAdd = _supportsQuickAdd(field);
+                              return _FormInput(
+                                fieldKey: field.key,
+                                label: field.label,
+                                controller: controllers[field.key]!,
+                                keyboardType: field.keyboardType,
+                                required: field.required,
+                                options: lookupOptions[field.key] ?? fieldOptions,
+                                allowQuickAdd: canQuickAdd,
+                                quickAddTooltip: canQuickAdd ? 'Add new ${field.label.toLowerCase()}' : null,
+                                onQuickAdd: canQuickAdd
+                                    ? () async {
+                                        final newId = await _showQuickAddLookupDialog(field);
+                                        if (newId != null && field.lookupEndpoint != null) {
+                                          final refreshed = await _lookupOptions(field.lookupEndpoint!);
+                                          setSheetState(() {
+                                            lookupOptions[field.key] = refreshed;
+                                            controllers[field.key]!.text = newId;
+                                          });
+                                          _showSnack('${field.label} added');
+                                        }
+                                      }
+                                    : null,
+                              );
+                            }),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
+                        decoration: BoxDecoration(color: Theme.of(sheetContext).cardColor),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton.icon(
+                            onPressed: () {
+                              final data = <String, dynamic>{};
+                              for (final field in resource.fields) {
+                                final value = controllers[field.key]!.text.trim();
+                                if (field.required && value.isEmpty) { _showSnack('${context.tr(field.key.toLowerCase())} ${context.tr('is_required_lower')}', isError: true); return; }
+                                if (value.isNotEmpty) data[field.key] = _fieldValue(field, value);
+                              }
+                              _saveRecord(resource, record, data);
+                            },
+                            icon: const Icon(Icons.save_outlined), label: Text(record == null ? context.tr('save') : context.tr('update')),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Theme.of(sheetContext).colorScheme.primary,
+                              foregroundColor: Theme.of(sheetContext).colorScheme.onPrimary,
+                              padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
-            ),
-          ),
+            );
+          },
         );
       },
     ).whenComplete(() {
@@ -1738,7 +1918,14 @@ class _PosManagementScreenState extends State<PosManagementScreen> {
   String _initialFieldText(_FieldConfig field, Map<String, dynamic>? record) {
     if (record == null) return '';
     final directValue = record[field.key];
-    if (directValue != null && directValue.toString().isNotEmpty) return directValue.toString();
+    if (directValue != null && directValue.toString().isNotEmpty) {
+      if (field.key == 'status' || field.key.startsWith('is_')) {
+        final lower = directValue.toString().toLowerCase();
+        if (lower == '1' || lower == 'true' || lower == 'yes') return 'true';
+        if (lower == '0' || lower == 'false' || lower == 'no') return 'false';
+      }
+      return directValue.toString();
+    }
     if (field.key.endsWith('_id')) {
       final relationKey = field.key.substring(0, field.key.length - 3);
       final relation = record[relationKey];
@@ -1815,41 +2002,272 @@ class _PosManagementScreenState extends State<PosManagementScreen> {
     return null;
   }
 
+  String _formatMoneyShort(dynamic value) {
+    final amount = value is num
+        ? value.toDouble()
+        : (double.tryParse(value?.toString() ?? '') ?? 0);
+    final isWhole = amount == amount.roundToDouble();
+    final formatted = isWhole
+        ? amount.toStringAsFixed(0)
+        : amount.toStringAsFixed(2);
+    final parts = formatted.split('.');
+    final intPart = parts[0].replaceAllMapped(
+      RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
+      (m) => '${m[1]},',
+    );
+    return parts.length > 1 ? 'LKR $intPart.${parts[1]}' : 'LKR $intPart';
+  }
+
+  String _formatStatusText(dynamic value) {
+    if (value == null) return 'Active';
+    final lower = value.toString().toLowerCase();
+    if (lower == '1' || lower == 'true' || lower == 'active') return 'Active';
+    if (lower == '0' || lower == 'false' || lower == 'inactive') return 'Inactive';
+    return lower.isEmpty ? 'Active' : '${lower[0].toUpperCase()}${lower.substring(1)}';
+  }
+
+  String _formatShortDate(dynamic raw) {
+    final s = raw?.toString() ?? '';
+    final dt = DateTime.tryParse(s);
+    if (dt == null) return s;
+    final y = dt.year.toString().padLeft(4, '0');
+    final m = dt.month.toString().padLeft(2, '0');
+    final d = dt.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
+  }
+
   String _titleFor(Map<String, dynamic> record) {
-    if (_activeTab == 'Stocks') return record['name']?.toString() ?? 'Unnamed product';
-    final relationTitle = _firstValue(record, ['name', 'title', 'sale_no', 'invoice_no', 'batch_no', 'product_code', 'sku', 'type', 'id']);
-    if (relationTitle != null) return _display(relationTitle);
-    for (final key in ['product', 'supplier', 'customer', 'cashier']) {
-      final value = record[key];
-      if (value is Map) return _nestedName(value);
+    switch (_activeTab) {
+      case 'Products':
+      case 'Stocks':
+        return record['name']?.toString() ?? 'Unnamed product';
+      case 'Credit ledger':
+        return record['customer_name']?.toString() ?? 'Walk-in customer';
+      case 'POS sales':
+        return _firstValue(record, ['invoice_number', 'sale_no', 'invoice_no'])?.toString() ?? 'POS Sale';
+      case 'Product suppliers':
+        return record['product_name']?.toString() ?? 'Product supplier';
+      case 'Batches':
+        final prod = record['product_name']?.toString();
+        final batch = _firstValue(record, ['batch_number', 'batch_no'])?.toString();
+        if (prod != null && batch != null && batch.isNotEmpty) return '$prod ($batch)';
+        return prod ?? batch ?? 'Batch';
+      case 'Images':
+        return record['product_name']?.toString() ?? 'Product image';
+      case 'Variants':
+        final prod = record['product_name']?.toString();
+        final variant = record['variant_name']?.toString();
+        if (prod != null && variant != null && variant.isNotEmpty) return '$prod — $variant';
+        return variant ?? prod ?? 'Variant';
+      default:
+        final title = _firstValue(record, [
+          'name',
+          'title',
+          'customer_name',
+          'product_name',
+          'invoice_number',
+          'sale_no',
+          'batch_number',
+          'variant_name',
+          'code',
+        ]);
+        if (title != null) return _display(title);
+        for (final key in ['product', 'supplier', 'customer', 'cashier']) {
+          final value = record[key];
+          if (value is Map) return _nestedName(value);
+        }
+        return _activeTab;
     }
-    return 'Record';
   }
 
   String _subtitleFor(Map<String, dynamic> record) {
-    if (_activeTab == 'Stocks') {
-      final category = record['category'];
-      final categoryName = category is Map ? category['name']?.toString() ?? 'Uncategorized' : record['category_name']?.toString() ?? 'Uncategorized';
-      return 'Code: ${record['product_code'] ?? record['sku']} / Cat: $categoryName';
+    switch (_activeTab) {
+      case 'Products':
+      case 'Stocks':
+        final category = record['category_name'] ??
+            (record['category'] is Map
+                ? (record['category'] as Map)['name']
+                : record['category']);
+        final catName = (category?.toString().trim().isNotEmpty ?? false)
+            ? category.toString().trim()
+            : 'Uncategorized';
+        final code = _firstValue(record, ['product_code', 'barcode', 'sku'])?.toString();
+        return code != null ? '$code • $catName' : catName;
+
+      case 'Categories':
+      case 'Brands':
+        final desc = record['description']?.toString().trim() ?? '';
+        return desc.isNotEmpty ? desc : _formatStatusText(record['status']);
+
+      case 'Units':
+        final shortName = record['short_name']?.toString().trim() ?? '';
+        return shortName.isNotEmpty ? 'Short name: $shortName' : _formatStatusText(record['status']);
+
+      case 'Suppliers':
+        final parts = <String>[
+          if ((record['company_name']?.toString().trim().isNotEmpty ?? false))
+            record['company_name'].toString().trim(),
+          if ((record['phone']?.toString().trim().isNotEmpty ?? false))
+            record['phone'].toString().trim(),
+          if ((record['email']?.toString().trim().isNotEmpty ?? false))
+            record['email'].toString().trim(),
+        ];
+        return parts.isNotEmpty ? parts.take(2).join(' • ') : _formatStatusText(record['status']);
+
+      case 'Product suppliers':
+        final sup = record['supplier_name']?.toString() ?? 'Supplier';
+        return 'Supplier: $sup';
+
+      case 'Batches':
+        final parts = <String>[
+          if ((record['batch_number']?.toString().trim().isNotEmpty ?? false))
+            'Batch: ${record['batch_number']}',
+          if ((record['expiry_date']?.toString().trim().isNotEmpty ?? false))
+            'Exp: ${_formatShortDate(record['expiry_date'])}',
+        ];
+        return parts.isNotEmpty ? parts.join(' • ') : 'Product batch';
+
+      case 'Images':
+        return record['image_url']?.toString() ?? 'Image attached';
+
+      case 'Taxes':
+        return _formatStatusText(record['status']);
+
+      case 'Discounts':
+        final type = record['type']?.toString() ?? 'percentage';
+        return '${_titleCase(type)} • ${_formatStatusText(record['status'])}';
+
+      case 'Variants':
+        final parts = <String>[
+          if ((record['sku']?.toString().trim().isNotEmpty ?? false))
+            'SKU: ${record['sku']}',
+          'Stock: ${record['stock'] ?? 0}',
+        ];
+        return parts.join(' • ');
+
+      case 'Customers':
+        final parts = <String>[
+          if ((record['phone']?.toString().trim().isNotEmpty ?? false))
+            record['phone'].toString().trim(),
+          'Limit: ${_formatMoneyShort(record['credit_limit'])}',
+        ];
+        return parts.join(' • ');
+
+      case 'Credit ledger':
+        final rawType = (record['transaction_type'] ?? record['type'] ?? 'credit_sale')
+            .toString()
+            .replaceAll('_', ' ');
+        final typeLabel = _titleCase(rawType);
+        final note = (record['note'] ?? record['remarks'])?.toString().trim() ?? '';
+        final date = _formatShortDate(record['created_at']);
+        final parts = <String>[
+          typeLabel,
+          if (note.isNotEmpty) note else if (date.isNotEmpty) date,
+        ];
+        return parts.join(' • ');
+
+      case 'Branches':
+        final parts = <String>[
+          if ((record['code']?.toString().trim().isNotEmpty ?? false))
+            record['code'].toString().trim(),
+          if ((record['phone']?.toString().trim().isNotEmpty ?? false))
+            record['phone'].toString().trim(),
+          if ((record['address']?.toString().trim().isNotEmpty ?? false))
+            record['address'].toString().trim(),
+        ];
+        return parts.isNotEmpty ? parts.take(2).join(' • ') : _formatStatusText(record['status']);
+
+      case 'Roles':
+        return record['description']?.toString().trim().isNotEmpty == true
+            ? record['description'].toString().trim()
+            : 'System role';
+
+      case 'Users':
+        final role = record['role_name']?.toString() ?? 'Cashier';
+        final phone = record['phone']?.toString().trim() ?? '';
+        return phone.isNotEmpty ? '$role • $phone' : role;
+
+      case 'POS sales':
+        final customer = record['customer_name']?.toString().trim().isNotEmpty == true
+            ? record['customer_name'].toString().trim()
+            : 'Walk-in customer';
+        final method = _titleCase((record['payment_method'] ?? 'Cash').toString());
+        final cashier = record['cashier_name']?.toString().trim() ?? '';
+        return cashier.isNotEmpty
+            ? '$customer • $method • $cashier'
+            : '$customer • $method';
+
+      default:
+        final preferred = [
+          'product_code',
+          'sku',
+          'code',
+          'role_name',
+          'phone',
+          'email',
+          'description',
+          'note',
+          'remarks',
+          'created_at',
+        ];
+        final parts = <String>[];
+        for (final key in preferred) {
+          final value = record[key];
+          if (value != null && value.toString().trim().isNotEmpty) {
+            final text = key.endsWith('_at') ? _formatShortDate(value) : _display(value);
+            parts.add(text);
+          }
+          if (parts.length == 2) break;
+        }
+        return parts.isNotEmpty ? parts.join(' • ') : _formatStatusText(record['status']);
     }
-    final preferred = ['product_code', 'sku', 'code', 'role_name', 'username', 'email', 'phone', 'description', 'status', 'discount_type', 'method', 'reference_id', 'remarks', 'created_at'];
-    final parts = <String>[];
-    for (final key in preferred) {
-      final value = record[key];
-      if (value != null && value.toString().isNotEmpty) parts.add('${_label(key)}: ${_display(value)}');
-      if (parts.length == 2) break;
-    }
-    if (parts.isNotEmpty) return parts.join(' / ');
-    return record.entries.take(2).map((entry) => '${_label(entry.key)}: ${_display(entry.value)}').join(' / ');
   }
 
   String _trailingFor(Map<String, dynamic> record) {
-    if (_activeTab == 'Stocks') return 'Qty: ${record['stock_quantity'] ?? record['stock'] ?? '0'}';
-    for (final key in ['selling_price', 'grand_total', 'amount', 'current_balance', 'stock_quantity', 'quantity', 'percentage', 'value', 'status', 'code', 'role_name']) {
-      final value = record[key];
-      if (value != null && value.toString().isNotEmpty) return _display(value);
+    switch (_activeTab) {
+      case 'Products':
+        return _formatMoneyShort(record['selling_price'] ?? record['price']);
+      case 'Stocks':
+        final qty = record['stock_quantity'] ?? record['stock'] ?? 0;
+        final unit = record['unit_name']?.toString().trim() ?? '';
+        return unit.isNotEmpty ? '$qty $unit' : 'Qty: $qty';
+      case 'Categories':
+      case 'Brands':
+      case 'Suppliers':
+      case 'Branches':
+      case 'Users':
+        return _formatStatusText(record['status']);
+      case 'Units':
+        return record['short_name']?.toString() ?? '';
+      case 'Product suppliers':
+        return _formatMoneyShort(record['supplier_price']);
+      case 'Batches':
+        return 'Qty: ${record['quantity'] ?? 0}';
+      case 'Images':
+        return 'Image';
+      case 'Taxes':
+        final rate = record['rate'] ?? record['percentage'] ?? 0;
+        return '$rate%';
+      case 'Discounts':
+        final type = (record['type'] ?? 'percentage').toString().toLowerCase();
+        final val = record['value'] ?? 0;
+        return type.contains('percent') ? '$val%' : _formatMoneyShort(val);
+      case 'Variants':
+        return _formatMoneyShort(record['price']);
+      case 'Customers':
+        final bal = record['balance'] is num
+            ? (record['balance'] as num).toDouble()
+            : (double.tryParse(record['balance']?.toString() ?? '') ?? 0);
+        return bal > 0 ? 'Due ${_formatMoneyShort(bal)}' : 'Clear';
+      case 'Credit ledger':
+        return _formatMoneyShort(record['amount']);
+      case 'Roles':
+        return '';
+      case 'POS sales':
+        return _formatMoneyShort(record['total'] ?? record['grand_total']);
+      default:
+        return '';
     }
-    return '#${_recordId(record) ?? '-'}';
   }
 
   String _stockProductName(Map<String, dynamic> record) {
@@ -2214,7 +2632,7 @@ class _StockMovementTable extends StatelessWidget {
                 DataCell(Text(_formatSignedQuantity(record), style: TextStyle(color: _quantityColor(context, type), fontWeight: FontWeight.w900))),
                 DataCell(Text(_display(_firstValue(record, ['stock_after'])))),
                 DataCell(Text(_reference(record))),
-                DataCell(SizedBox(width: 260, child: Text(_display(record['remarks']), maxLines: 1, overflow: TextOverflow.ellipsis))),
+                DataCell(SizedBox(width: 260, child: Text(_display(record['remarks'] ?? record['note']), maxLines: 1, overflow: TextOverflow.ellipsis))),
                 DataCell(Row(children: [ IconButton(tooltip: 'View movement', onPressed: () => onView(record), icon: const Icon(Icons.visibility_outlined, color: Color(0xFF2563EB), size: 18)), if (onEdit != null) IconButton(tooltip: 'Edit movement', onPressed: () => onEdit!(record), icon: const Icon(Icons.edit_outlined, color: Color(0xFF334155), size: 18)), if (onDelete != null) IconButton(tooltip: 'Delete movement', onPressed: () => onDelete!(record), icon: const Icon(Icons.delete_outline, color: Color(0xFFFCA5A5), size: 18)) ]))
               ],
             );
@@ -2424,7 +2842,15 @@ class _ReportSection extends StatelessWidget {
     if (value is List) {
       final rows = value.whereType<Map>().toList();
       if (rows.isEmpty) return const SizedBox.shrink();
-      final keys = rows.first.keys.toList();
+      final keys = rows.first.keys.where((k) {
+        final key = k.toString().toLowerCase();
+        return key != 'id' &&
+            !key.endsWith('_id') &&
+            key != 'sync_status' &&
+            key != 'password' &&
+            key != 'items';
+      }).toList();
+      if (keys.isEmpty) return const SizedBox.shrink();
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(_prettyLabel(label).toUpperCase(), style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: theme.colorScheme.primary))),
         ClipRRect(borderRadius: BorderRadius.circular(8), child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: DataTable(headingRowColor: WidgetStateProperty.all(isDark ? theme.colorScheme.surfaceContainerHighest : const Color(0xFF102516)), headingTextStyle: TextStyle(color: isDark ? theme.colorScheme.onSurface : Colors.white, fontSize: 11, fontWeight: FontWeight.w900), columns: keys.map<DataColumn>((k) => DataColumn(label: Text(_prettyLabel(k.toString()).toUpperCase()))).toList(), rows: rows.map<DataRow>((row) => DataRow(cells: keys.map<DataCell>((k) => DataCell(Text(_simpleDisplay(row[k])))).toList())).toList()))),
@@ -2496,16 +2922,1074 @@ class _DetailRow extends StatelessWidget {
   @override Widget build(BuildContext context) { return Padding(padding: const EdgeInsets.only(bottom: 9), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [ Expanded(child: Text(label, style: const TextStyle(color: Color(0xFF6B7280)))), const SizedBox(width: 12), Expanded(child: Text(value, textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.w900))) ])); }
 }
 
-class _FormInput extends StatelessWidget {
-  final String fieldKey; final String label; final TextEditingController controller; final TextInputType keyboardType; final bool required; final List<_LookupOption> options;
-  const _FormInput({required this.fieldKey, required this.label, required this.controller, required this.keyboardType, required this.required, required this.options});
-  @override Widget build(BuildContext context) {
-    final menuOptions = options.isNotEmpty ? options : const <_LookupOption>[];
-    if (menuOptions.isNotEmpty) {
-      final selected = menuOptions.any((option) => option.value == controller.text) ? controller.text : null;
-      return Padding(padding: const EdgeInsets.only(bottom: 10), child: DropdownButtonFormField<String>(initialValue: selected, isExpanded: true, decoration: InputDecoration(labelText: required ? '$label *' : label, border: OutlineInputBorder(borderRadius: BorderRadius.circular(6))), items: menuOptions.map((option) => DropdownMenuItem<String>(value: option.value, child: Text(option.label, overflow: TextOverflow.ellipsis))).toList(), onChanged: (value) { controller.text = value ?? ''; }));
+class _RecordDetailsSheet extends StatelessWidget {
+  final _ResourceConfig resource;
+  final Map<String, dynamic> record;
+  final String Function(String key) formatLabel;
+  final String Function(dynamic value) formatDisplay;
+  final void Function(String label, String text) onCopy;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
+
+  const _RecordDetailsSheet({
+    required this.resource,
+    required this.record,
+    required this.formatLabel,
+    required this.formatDisplay,
+    required this.onCopy,
+    this.onEdit,
+    this.onDelete,
+  });
+
+  static const _hiddenKeys = {
+    'id',
+    'password',
+    'sync_status',
+    'remarks', // shown via note on stock_movements
+  };
+
+  bool _shouldHideKey(String key) {
+    final lower = key.toLowerCase();
+    if (_hiddenKeys.contains(lower)) return true;
+    if (lower.endsWith('_id')) return true;
+    if (lower == 'category' &&
+        record['category_name'] != null &&
+        record['category_name'].toString().isNotEmpty) {
+      return true;
     }
-    return Padding(padding:  EdgeInsets.only(bottom: 10), child: TextField(controller: controller, keyboardType: keyboardType, decoration: InputDecoration(labelText: required ? '$label *' : label, border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)), suffixIcon: fieldKey == 'barcode' ? IconButton(icon: const Icon(Icons.qr_code_scanner), onPressed: () async { final result = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) =>  BarcodeScannerView())); if (result != null) controller.text = result; }) : null)));
+    if (lower == 'price' && record['selling_price'] != null) return true;
+    if (lower == 'stock' && record['stock_quantity'] != null) return true;
+    return false;
+  }
+
+  String _friendlyLabel(String key) {
+    switch (key) {
+      case 'customer_name':
+        return 'Customer';
+      case 'customer_phone':
+        return 'Customer Phone';
+      case 'product_name':
+        return 'Product';
+      case 'category_name':
+        return 'Category';
+      case 'brand_name':
+        return 'Brand';
+      case 'unit_name':
+        return 'Unit';
+      case 'supplier_name':
+        return 'Supplier';
+      case 'role_name':
+        return 'Role';
+      case 'branch_name':
+        return 'Branch';
+      case 'transaction_type':
+        return 'Transaction Type';
+      case 'is_weighted':
+        return 'Weighted Item';
+      default:
+        return formatLabel(key);
+    }
+  }
+  static const _moneyKeys = {
+    'price',
+    'selling_price',
+    'cost_price',
+    'wholesale_price',
+    'supplier_price',
+    'total',
+    'grand_total',
+    'subtotal',
+    'tax',
+    'discount',
+    'paid_amount',
+    'credit_amount',
+    'amount',
+    'credit_limit',
+    'balance',
+    'balance_after',
+  };
+  static const _percentKeys = {'tax_rate', 'discount_rate', 'rate'};
+  static const _copyableKeys = {
+    'barcode',
+    'product_code',
+    'sku',
+    'invoice_number',
+    'sale_no',
+    'phone',
+    'email',
+    'batch_number',
+    'code',
+  };
+
+  double _toNum(dynamic val) {
+    if (val is num) return val.toDouble();
+    return double.tryParse(val?.toString() ?? '') ?? 0;
+  }
+
+  String _formatMoney(dynamic val) {
+    final amount = _toNum(val);
+    final isWhole = amount == amount.roundToDouble();
+    final formatted = isWhole
+        ? amount.toStringAsFixed(0)
+        : amount.toStringAsFixed(2);
+    final parts = formatted.split('.');
+    final intPart = parts[0].replaceAllMapped(
+      RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
+      (m) => '${m[1]},',
+    );
+    return parts.length > 1 ? 'LKR $intPart.${parts[1]}' : 'LKR $intPart';
+  }
+
+  String _formatDate(String raw) {
+    final dt = DateTime.tryParse(raw);
+    if (dt == null) return raw;
+    final y = dt.year.toString().padLeft(4, '0');
+    final m = dt.month.toString().padLeft(2, '0');
+    final d = dt.day.toString().padLeft(2, '0');
+    final hh = dt.hour.toString().padLeft(2, '0');
+    final mm = dt.minute.toString().padLeft(2, '0');
+    return '$y-$m-$d • $hh:$mm';
+  }
+
+  String _primaryTitle() {
+    if (resource.tab == 'Credit ledger') {
+      final name = record['customer_name']?.toString().trim();
+      if (name != null && name.isNotEmpty) return name;
+    }
+    if (resource.tab == 'POS sales') {
+      final inv = (record['invoice_number'] ?? record['sale_no'])?.toString().trim();
+      if (inv != null && inv.isNotEmpty) return inv;
+    }
+    if (resource.tab == 'Variants') {
+      final prod = record['product_name']?.toString().trim();
+      final variant = record['variant_name']?.toString().trim();
+      if (prod != null && variant != null && variant.isNotEmpty) {
+        return '$prod — $variant';
+      }
+    }
+    for (final key in [
+      'name',
+      'customer_name',
+      'product_name',
+      'invoice_number',
+      'sale_no',
+      'variant_name',
+      'batch_number',
+      'company_name',
+      'code',
+    ]) {
+      final val = record[key];
+      if (val != null && val.toString().trim().isNotEmpty) {
+        return val.toString().trim();
+      }
+    }
+    return resource.title;
+  }
+
+  String _subtitle() {
+    final parts = <String>[resource.tab];
+    if (resource.tab == 'Credit ledger' &&
+        record['customer_phone'] != null &&
+        record['customer_phone'].toString().trim().isNotEmpty) {
+      parts.add(record['customer_phone'].toString().trim());
+    } else if (record['product_code'] != null &&
+        record['product_code'].toString().trim().isNotEmpty) {
+      parts.add(record['product_code'].toString().trim());
+    } else if (record['barcode'] != null &&
+        record['barcode'].toString().trim().isNotEmpty) {
+      parts.add(record['barcode'].toString().trim());
+    } else if (record['phone'] != null &&
+        record['phone'].toString().trim().isNotEmpty) {
+      parts.add(record['phone'].toString().trim());
+    } else if (record['role_name'] != null &&
+        record['role_name'].toString().trim().isNotEmpty) {
+      parts.add(record['role_name'].toString().trim());
+    }
+    return parts.join(' • ');
+  }
+
+  ({String label, Color color})? _statusBadge() {
+    if (resource.tab == 'Products' || resource.tab == 'Stocks') {
+      final stock = _toNum(record['stock_quantity'] ?? record['stock']);
+      final minStock = _toNum(record['minimum_stock']);
+      if (stock <= 0) {
+        return (label: 'Out of Stock', color: const Color(0xFFEF4444));
+      }
+      if (stock <= minStock) {
+        return (label: 'Low Stock', color: const Color(0xFFF59E0B));
+      }
+      return (label: 'In Stock', color: const Color(0xFF10B981));
+    }
+
+    final rawStatus = record['status'];
+    if (rawStatus == null) return null;
+    final lower = rawStatus.toString().toLowerCase();
+    if (lower == '1' || lower == 'true' || lower == 'active' || lower == 'completed') {
+      return (
+        label: lower == 'completed' ? 'Completed' : 'Active',
+        color: const Color(0xFF10B981),
+      );
+    }
+    if (lower == 'held' || lower == 'pending') {
+      return (
+        label: lower == 'held' ? 'Held' : 'Pending',
+        color: const Color(0xFFF59E0B),
+      );
+    }
+    if (lower == '0' || lower == 'false' || lower == 'inactive' || lower == 'cancelled') {
+      return (
+        label: lower == 'cancelled' ? 'Cancelled' : 'Inactive',
+        color: const Color(0xFFEF4444),
+      );
+    }
+    return (label: rawStatus.toString(), color: resource.color);
+  }
+
+  List<({String label, String value, Color color, IconData icon})> _heroMetrics() {
+    if (resource.tab == 'Products' || resource.tab == 'Stocks') {
+      final selling = _toNum(record['selling_price'] ?? record['price']);
+      final cost = _toNum(record['cost_price']);
+      final stock = _toNum(record['stock_quantity'] ?? record['stock']);
+      final isWeighted = record['is_weighted'] == true ||
+          record['is_weighted'] == 1 ||
+          record['is_weighted']?.toString() == '1' ||
+          record['is_weighted']?.toString().toLowerCase() == 'true';
+      final unit = (record['unit_name']?.toString().trim().isNotEmpty ?? false)
+          ? record['unit_name'].toString().trim()
+          : (isWeighted ? 'kg' : 'Pcs');
+      final stockText = isWeighted
+          ? '${stock.toStringAsFixed(2)} $unit'
+          : '${stock == stock.roundToDouble() ? stock.toInt() : stock} $unit';
+      return [
+        (
+          label: 'Selling Price',
+          value: _formatMoney(selling),
+          color: const Color(0xFF10B981),
+          icon: Icons.sell_outlined,
+        ),
+        (
+          label: 'Stock',
+          value: stockText,
+          color: stock <= 0 ? const Color(0xFFEF4444) : const Color(0xFF2F80ED),
+          icon: Icons.inventory_2_outlined,
+        ),
+        (
+          label: 'Cost Price',
+          value: _formatMoney(cost),
+          color: const Color(0xFF8B5CF6),
+          icon: Icons.payments_outlined,
+        ),
+      ];
+    }
+
+    if (resource.tab == 'POS sales') {
+      final total = _toNum(record['total']);
+      final paid = _toNum(record['paid_amount']);
+      final credit = _toNum(record['credit_amount']);
+      return [
+        (
+          label: 'Total',
+          value: _formatMoney(total),
+          color: const Color(0xFF10B981),
+          icon: Icons.receipt_long_outlined,
+        ),
+        (
+          label: 'Paid',
+          value: _formatMoney(paid > 0 || credit > 0 ? paid : total),
+          color: const Color(0xFF2F80ED),
+          icon: Icons.check_circle_outline,
+        ),
+        (
+          label: 'Credit Due',
+          value: _formatMoney(credit),
+          color: credit > 0 ? const Color(0xFFF59E0B) : const Color(0xFF6B7280),
+          icon: Icons.account_balance_wallet_outlined,
+        ),
+      ];
+    }
+
+    if (resource.tab == 'Customers') {
+      final limit = _toNum(record['credit_limit']);
+      final balance = _toNum(record['balance']);
+      final available = (limit - balance).clamp(0.0, double.infinity);
+      return [
+        (
+          label: 'Credit Limit',
+          value: _formatMoney(limit),
+          color: const Color(0xFF2F80ED),
+          icon: Icons.credit_score_outlined,
+        ),
+        (
+          label: 'Balance Due',
+          value: _formatMoney(balance),
+          color: balance > 0 ? const Color(0xFFF59E0B) : const Color(0xFF10B981),
+          icon: Icons.account_balance_wallet_outlined,
+        ),
+        (
+          label: 'Available',
+          value: _formatMoney(available),
+          color: const Color(0xFF10B981),
+          icon: Icons.savings_outlined,
+        ),
+      ];
+    }
+
+    if (resource.tab == 'Credit ledger') {
+      return [
+        (
+          label: 'Amount',
+          value: _formatMoney(record['amount']),
+          color: const Color(0xFFF59E0B),
+          icon: Icons.payments_outlined,
+        ),
+        (
+          label: 'Balance After',
+          value: _formatMoney(record['balance_after']),
+          color: const Color(0xFF2F80ED),
+          icon: Icons.account_balance_outlined,
+        ),
+      ];
+    }
+
+    if (resource.tab == 'Stock movements') {
+      final qty = _toNum(record['quantity']);
+      final type = (record['type'] ?? 'movement').toString().toUpperCase();
+      return [
+        (
+          label: 'Movement Type',
+          value: type,
+          color: type == 'SALE' ? const Color(0xFFEF4444) : const Color(0xFF10B981),
+          icon: Icons.swap_vert,
+        ),
+        (
+          label: 'Quantity',
+          value: qty == qty.roundToDouble() ? '${qty.toInt()}' : qty.toStringAsFixed(2),
+          color: const Color(0xFF2F80ED),
+          icon: Icons.numbers,
+        ),
+      ];
+    }
+
+    return const [];
+  }
+
+  List<Map<String, dynamic>> _parsedSaleItems() {
+    final raw = record['items'];
+    if (raw is List) {
+      return raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    }
+    if (raw is String && raw.trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is List) {
+          return decoded
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+        }
+      } catch (_) {}
+    }
+    return const [];
+  }
+
+  IconData _iconForKey(String key) {
+    if (key.contains('phone')) return Icons.phone_outlined;
+    if (key.contains('email')) return Icons.email_outlined;
+    if (key.contains('address')) return Icons.location_on_outlined;
+    if (key.contains('barcode') || key.contains('sku') || key.contains('code')) {
+      return Icons.qr_code_2;
+    }
+    if (key.contains('price') ||
+        key.contains('total') ||
+        key.contains('amount') ||
+        key.contains('balance') ||
+        key.contains('credit') ||
+        key.contains('tax') ||
+        key.contains('discount')) {
+      return Icons.payments_outlined;
+    }
+    if (key.contains('stock') || key.contains('quantity')) {
+      return Icons.inventory_2_outlined;
+    }
+    if (key.contains('category')) return Icons.category_outlined;
+    if (key.contains('brand')) return Icons.workspace_premium_outlined;
+    if (key.contains('unit')) return Icons.straighten;
+    if (key.contains('weight')) return Icons.scale_outlined;
+    if (key.contains('date') || key.endsWith('_at')) {
+      return Icons.schedule_outlined;
+    }
+    if (key.contains('payment')) return Icons.credit_card_outlined;
+    if (key.contains('cashier') || key.contains('customer') || key.contains('user')) {
+      return Icons.person_outline;
+    }
+    if (key.contains('note') || key.contains('description')) {
+      return Icons.notes_outlined;
+    }
+    if (key == 'status') return Icons.verified_outlined;
+    return Icons.label_outline;
+  }
+
+  String _formatFieldValue(String key, dynamic val) {
+    if (val == null || val.toString().trim().isEmpty) return '—';
+    if (key == 'is_weighted') {
+      final lower = val.toString().toLowerCase();
+      return (lower == '1' || lower == 'true' || lower == 'yes') ? 'Yes' : 'No';
+    }
+    if (key == 'status') {
+      final lower = val.toString().toLowerCase();
+      if (lower == '1' || lower == 'true') return 'Active';
+      if (lower == '0' || lower == 'false') return 'Inactive';
+      return val.toString()[0].toUpperCase() + val.toString().substring(1);
+    }
+    if (key == 'role_id') {
+      final id = int.tryParse(val.toString());
+      if (id == 1) return 'Super Admin';
+      if (id == 2) return 'Cashier';
+    }
+    if (_moneyKeys.contains(key)) {
+      return _formatMoney(val);
+    }
+    if (_percentKeys.contains(key)) {
+      final numVal = _toNum(val);
+      return numVal == numVal.roundToDouble()
+          ? '${numVal.toInt()}%'
+          : '${numVal.toStringAsFixed(1)}%';
+    }
+    if (key.endsWith('_at') || key.contains('date')) {
+      return _formatDate(val.toString());
+    }
+    if (key == 'transaction_type' || key == 'type') {
+      final cleaned = val.toString().replaceAll('_', ' ').trim();
+      return cleaned.isEmpty ? '—' : _titleCase(cleaned);
+    }
+    if (key == 'payment_method') {
+      final s = val.toString();
+      return s.isEmpty ? '—' : '${s[0].toUpperCase()}${s.substring(1)}';
+    }
+    return formatDisplay(val);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final badge = _statusBadge();
+    final heroMetrics = _heroMetrics();
+    final saleItems = resource.tab == 'POS sales' ? _parsedSaleItems() : const <Map<String, dynamic>>[];
+
+    final detailEntries = record.entries.where((entry) {
+      if (_shouldHideKey(entry.key)) return false;
+      if (entry.key == 'items' && saleItems.isNotEmpty) return false;
+      return true;
+    }).toList();
+
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.72,
+      maxChildSize: 0.94,
+      minChildSize: 0.42,
+      builder: (_, scrollController) {
+        return Container(
+          decoration: BoxDecoration(
+            color: theme.scaffoldBackgroundColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.2),
+                blurRadius: 24,
+                offset: const Offset(0, -6),
+              ),
+            ],
+          ),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              children: [
+                // Drag handle
+                Padding(
+                  padding: const EdgeInsets.only(top: 10, bottom: 6),
+                  child: Container(
+                    width: 42,
+                    height: 4.5,
+                    decoration: BoxDecoration(
+                      color: colors.onSurface.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                  ),
+                ),
+
+                // Header section
+                Container(
+                  padding: const EdgeInsets.fromLTRB(20, 10, 12, 16),
+                  decoration: BoxDecoration(
+                    border: material.Border(
+                      bottom: BorderSide(
+                        color: theme.dividerColor.withValues(alpha: 0.6),
+                      ),
+                    ),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: resource.color.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(14),
+                          border: material.Border.all(
+                            color: resource.color.withValues(alpha: 0.28),
+                          ),
+                        ),
+                        child: Icon(resource.icon, color: resource.color, size: 24),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _primaryTitle(),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 19,
+                                fontWeight: FontWeight.w900,
+                                color: colors.onSurface,
+                                height: 1.2,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  _subtitle(),
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: colors.onSurface.withValues(alpha: 0.6),
+                                  ),
+                                ),
+                                if (badge != null)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 2.5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: badge.color.withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(99),
+                                      border: material.Border.all(
+                                        color: badge.color.withValues(alpha: 0.35),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      badge.label,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                        color: badge.color,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: context.tr('close'),
+                        onPressed: () => Navigator.pop(context),
+                        icon: Icon(
+                          Icons.close_rounded,
+                          color: colors.onSurface.withValues(alpha: 0.65),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // Scrollable body
+                Expanded(
+                  child: ListView(
+                    controller: scrollController,
+                    padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
+                    children: [
+                      // Hero KPI summary cards
+                      if (heroMetrics.isNotEmpty) ...[
+                        Row(
+                          children: heroMetrics.asMap().entries.map((e) {
+                            final idx = e.key;
+                            final metric = e.value;
+                            return Expanded(
+                              child: Container(
+                                margin: EdgeInsets.only(
+                                  right: idx < heroMetrics.length - 1 ? 10 : 0,
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 12,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: theme.cardColor,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: material.Border.all(
+                                    color: metric.color.withValues(
+                                      alpha: isDark ? 0.35 : 0.25,
+                                    ),
+                                  ),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Icon(
+                                          metric.icon,
+                                          size: 14,
+                                          color: metric.color,
+                                        ),
+                                        const SizedBox(width: 5),
+                                        Expanded(
+                                          child: Text(
+                                            metric.label,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w700,
+                                              color: colors.onSurface
+                                                  .withValues(alpha: 0.6),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      metric.value,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w900,
+                                        color: metric.color,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                        const SizedBox(height: 16),
+                      ],
+
+                      // Structured items list for POS Sales
+                      if (saleItems.isNotEmpty) ...[
+                        Padding(
+                          padding: const EdgeInsets.only(left: 4, bottom: 8),
+                          child: Text(
+                            'ITEMS (${saleItems.length})',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.8,
+                              color: colors.onSurface.withValues(alpha: 0.55),
+                            ),
+                          ),
+                        ),
+                        Container(
+                          decoration: BoxDecoration(
+                            color: theme.cardColor,
+                            borderRadius: BorderRadius.circular(14),
+                            border: material.Border.all(
+                              color: theme.dividerColor.withValues(alpha: 0.7),
+                            ),
+                          ),
+                          child: Column(
+                            children: saleItems.asMap().entries.map((entry) {
+                              final idx = entry.key;
+                              final item = entry.value;
+                              final name = (item['name'] ??
+                                      item['product_name'] ??
+                                      'Item #${item['product_id'] ?? idx + 1}')
+                                  .toString();
+                              final qty = _toNum(item['quantity'] ?? item['qty'] ?? 1);
+                              final price = _toNum(item['price'] ?? item['unit_price']);
+                              final lineTotal = _toNum(item['line_total']) > 0
+                                  ? _toNum(item['line_total'])
+                                  : qty * price;
+                              final qtyStr = qty == qty.roundToDouble()
+                                  ? '${qty.toInt()}'
+                                  : qty.toStringAsFixed(3);
+                              final unit = item['unit_name']?.toString() ?? '';
+
+                              return Column(
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 11,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                name,
+                                                style: TextStyle(
+                                                  fontWeight: FontWeight.w800,
+                                                  fontSize: 13.5,
+                                                  color: colors.onSurface,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                '$qtyStr${unit.isNotEmpty ? ' $unit' : ''} × ${_formatMoney(price)}',
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  color: colors.onSurface
+                                                      .withValues(alpha: 0.6),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Text(
+                                          _formatMoney(lineTotal),
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w900,
+                                            fontSize: 13.5,
+                                            color: colors.onSurface,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  if (idx < saleItems.length - 1)
+                                    Divider(
+                                      height: 1,
+                                      indent: 14,
+                                      endIndent: 14,
+                                      color: theme.dividerColor.withValues(alpha: 0.5),
+                                    ),
+                                ],
+                              );
+                            }).toList(),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                      ],
+
+                      // Record specifications / attributes card
+                      Padding(
+                        padding: const EdgeInsets.only(left: 4, bottom: 8),
+                        child: Text(
+                          'DETAILS',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.8,
+                            color: colors.onSurface.withValues(alpha: 0.55),
+                          ),
+                        ),
+                      ),
+                      Container(
+                        decoration: BoxDecoration(
+                          color: theme.cardColor,
+                          borderRadius: BorderRadius.circular(14),
+                          border: material.Border.all(
+                            color: theme.dividerColor.withValues(alpha: 0.7),
+                          ),
+                        ),
+                        child: Column(
+                          children: detailEntries.asMap().entries.map((entry) {
+                            final idx = entry.key;
+                            final field = entry.value;
+                            final label = _friendlyLabel(field.key);
+                            final value = _formatFieldValue(field.key, field.value);
+                            final canCopy = _copyableKeys.contains(field.key) &&
+                                value != '—' &&
+                                value.isNotEmpty;
+
+                            return Column(
+                              children: [
+                                InkWell(
+                                  onTap: canCopy ? () => onCopy(label, value) : null,
+                                  borderRadius: BorderRadius.vertical(
+                                    top: idx == 0
+                                        ? const Radius.circular(14)
+                                        : Radius.zero,
+                                    bottom: idx == detailEntries.length - 1
+                                        ? const Radius.circular(14)
+                                        : Radius.zero,
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 12,
+                                    ),
+                                    child: Row(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Icon(
+                                          _iconForKey(field.key),
+                                          size: 16,
+                                          color: colors.primary.withValues(alpha: 0.8),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          flex: 4,
+                                          child: Text(
+                                            label,
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                              color: colors.onSurface
+                                                  .withValues(alpha: 0.62),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          flex: 5,
+                                          child: Row(
+                                            mainAxisAlignment: MainAxisAlignment.end,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.center,
+                                            children: [
+                                              Flexible(
+                                                child: Text(
+                                                  value,
+                                                  textAlign: TextAlign.right,
+                                                  style: TextStyle(
+                                                    fontSize: 13.5,
+                                                    fontWeight: FontWeight.w800,
+                                                    color: colors.onSurface,
+                                                  ),
+                                                ),
+                                              ),
+                                              if (canCopy) ...[
+                                                const SizedBox(width: 6),
+                                                Icon(
+                                                  Icons.copy_rounded,
+                                                  size: 14,
+                                                  color: colors.onSurface
+                                                      .withValues(alpha: 0.4),
+                                                ),
+                                              ],
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                if (idx < detailEntries.length - 1)
+                                  Divider(
+                                    height: 1,
+                                    indent: 40,
+                                    endIndent: 14,
+                                    color: theme.dividerColor.withValues(alpha: 0.45),
+                                  ),
+                              ],
+                            );
+                          }).toList(),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // Sticky bottom action bar
+                Container(
+                  padding: const EdgeInsets.fromLTRB(18, 12, 18, 14),
+                  decoration: BoxDecoration(
+                    color: theme.cardColor,
+                    border: material.Border(
+                      top: BorderSide(
+                        color: theme.dividerColor.withValues(alpha: 0.6),
+                      ),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      if (onDelete != null) ...[
+                        OutlinedButton.icon(
+                          onPressed: onDelete,
+                          icon: const Icon(Icons.delete_outline, size: 18),
+                          label: const Text('Delete'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFFEF4444),
+                            side: const BorderSide(color: Color(0xFFEF4444)),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                      ],
+                      if (onEdit != null) ...[
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            onPressed: onEdit,
+                            icon: const Icon(Icons.edit_outlined, size: 18),
+                            label: Text(context.tr('edit')),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: colors.primary,
+                              foregroundColor: colors.onPrimary,
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ] else ...[
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => Navigator.pop(context),
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            child: Text(context.tr('close')),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _FormInput extends StatelessWidget {
+  final String fieldKey;
+  final String label;
+  final TextEditingController controller;
+  final TextInputType keyboardType;
+  final bool required;
+  final List<_LookupOption> options;
+  final bool allowQuickAdd;
+  final String? quickAddTooltip;
+  final VoidCallback? onQuickAdd;
+
+  const _FormInput({
+    required this.fieldKey,
+    required this.label,
+    required this.controller,
+    required this.keyboardType,
+    required this.required,
+    required this.options,
+    this.allowQuickAdd = false,
+    this.quickAddTooltip,
+    this.onQuickAdd,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final menuOptions = options.isNotEmpty ? options : const <_LookupOption>[];
+    if (menuOptions.isNotEmpty || allowQuickAdd) {
+      final selected = menuOptions.any((option) => option.value == controller.text)
+          ? controller.text
+          : null;
+      final dropdown = DropdownButtonFormField<String>(
+        key: ValueKey('${fieldKey}_${selected ?? ''}_${menuOptions.length}'),
+        initialValue: selected,
+        isExpanded: true,
+        decoration: InputDecoration(
+          labelText: required ? '$label *' : label,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
+        ),
+        items: menuOptions
+            .map(
+              (option) => DropdownMenuItem<String>(
+                value: option.value,
+                child: Text(option.label, overflow: TextOverflow.ellipsis),
+              ),
+            )
+            .toList(),
+        onChanged: (value) {
+          controller.text = value ?? '';
+        },
+      );
+
+      if (allowQuickAdd && onQuickAdd != null) {
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: dropdown),
+              const SizedBox(width: 8),
+              Tooltip(
+                message: quickAddTooltip ?? 'Add $label',
+                child: SizedBox(
+                  height: 56,
+                  width: 48,
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
+                    onPressed: onQuickAdd,
+                    child: const Icon(Icons.add),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      }
+
+      return Padding(padding: const EdgeInsets.only(bottom: 10), child: dropdown);
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: TextField(
+        controller: controller,
+        keyboardType: keyboardType,
+        decoration: InputDecoration(
+          labelText: required ? '$label *' : label,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
+          suffixIcon: fieldKey == 'barcode'
+              ? IconButton(
+                  icon: const Icon(Icons.qr_code_scanner),
+                  onPressed: () async {
+                    final result = await Navigator.push<String>(
+                      context,
+                      MaterialPageRoute(builder: (_) => const BarcodeScannerView()),
+                    );
+                    if (result != null) controller.text = result;
+                  },
+                )
+              : null,
+        ),
+      ),
+    );
   }
 }
 

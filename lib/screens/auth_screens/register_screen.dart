@@ -38,19 +38,30 @@ class _NovaCreateAccountScreenState extends State<NovaCreateAccountScreen> {
     super.dispose();
   }
 
-  void _register() async{
+  Future<void> _register() async {
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     if (_formKey.currentState!.validate()) {
-      final user = UserModel(
-        name: _ownerController.text.trim(),
-        phone: _mobileController.text.trim(),
-        email: _emailController.text.trim(),
-        password: _passwordController.text.trim(),
-      );
-      await authProvider.createAccount(user);
-      if (!mounted) return;
-      CustomSnackBar.success(context, context.tr('account_ready'));
-      context.go('/login');
+      try {
+        final user = UserModel(
+          name: _ownerController.text.trim(),
+          phone: _mobileController.text.trim(),
+          email: _emailController.text.trim(),
+          password: _passwordController.text.trim(),
+          roleId: AuthProvider.cashierRoleId,
+          roleName: 'Cashier',
+        );
+        await authProvider.createAccount(user);
+        if (!mounted) return;
+        CustomSnackBar.success(context, context.tr('account_ready'));
+        context.go('/login');
+      } catch (e) {
+        if (!mounted) return;
+        String message = e.toString();
+        if (message.startsWith('Exception: ')) {
+          message = message.replaceFirst('Exception: ', '');
+        }
+        CustomSnackBar.error(context, message);
+      }
     }
   }
 
@@ -62,7 +73,7 @@ class _NovaCreateAccountScreenState extends State<NovaCreateAccountScreen> {
         {Widget? suffix}) {
       return InputDecoration(
         hintText: hint,
-        hintStyle: TextStyle(color: color.onSurface.withOpacity(0.4)),
+        hintStyle: TextStyle(color: color.onSurface.withValues(alpha: 0.4)),
         prefixIcon: Icon(icon, color: color.primary),
         suffixIcon: suffix,
         filled: true,
@@ -74,7 +85,7 @@ class _NovaCreateAccountScreenState extends State<NovaCreateAccountScreen> {
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(6),
-          borderSide: BorderSide(color: color.outline.withOpacity(0.3)),
+          borderSide: BorderSide(color: color.outline.withValues(alpha: 0.3)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(6),
@@ -117,6 +128,43 @@ class _NovaCreateAccountScreenState extends State<NovaCreateAccountScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: color.primary.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: color.primary.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.badge_outlined,
+                          size: 14,
+                          color: color.primary,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          context.tr('cashier_account'),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: color.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 18),
+
                 Text(context.tr('full_name').toUpperCase(),
                     style: TextStyle(
                         fontSize: 11,
@@ -175,7 +223,7 @@ class _NovaCreateAccountScreenState extends State<NovaCreateAccountScreen> {
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
                   decoration:
-                  buildInput("admin@admin.com", Icons.email_outlined),
+                  buildInput("e.g. cashier@store.com", Icons.email_outlined),
                   validator: (value) {
                     if (value == null || !value.contains('@')) {
                       return context.tr('enter_valid_email');
@@ -275,8 +323,10 @@ class _NovaCreateAccountScreenState extends State<NovaCreateAccountScreen> {
         mainAxisSize:MainAxisSize.min,
         children: [
           Consumer<AuthProvider>(
-              builder: (context,authProvider,child)=>
-              MainButton(text: context.tr('create_account'), onPressed: _register,isLoading: authProvider.isLoading)),
+              builder: (context, authProvider, child) => MainButton(
+                  text: context.tr('create_account'),
+                  onPressed: authProvider.isLoading ? null : _register,
+                  isLoading: authProvider.isLoading)),
 
           const SizedBox(height: 20),
 

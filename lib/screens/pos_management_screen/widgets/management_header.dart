@@ -51,32 +51,32 @@ class ManagementHeader extends StatelessWidget {
               ],
             ),
           ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF064E3B).withValues(alpha: 0.3) : const Color(0xFFF0FDF4),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.verified,
-                  color: isDark ? const Color(0xFF10B981) : const Color(0xFF16A34A),
-                  size: 16,
-                ),
-                const SizedBox(width: 5),
-                Text(
-                  context.tr('live_api'),
-                  style: TextStyle(
-                    color: isDark ? const Color(0xFF10B981) : const Color(0xFF15803D),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ],
-            ),
-          ),
+          // Container(
+          //   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          //   decoration: BoxDecoration(
+          //     color: isDark ? const Color(0xFF064E3B).withValues(alpha: 0.3) : const Color(0xFFF0FDF4),
+          //     borderRadius: BorderRadius.circular(999),
+          //   ),
+          //   child: Row(
+          //     mainAxisSize: MainAxisSize.min,
+          //     children: [
+          //       Icon(
+          //         Icons.verified,
+          //         color: isDark ? const Color(0xFF10B981) : const Color(0xFF16A34A),
+          //         size: 16,
+          //       ),
+          //       const SizedBox(width: 5),
+          //       Text(
+          //         context.tr('live_api'),
+          //         style: TextStyle(
+          //           color: isDark ? const Color(0xFF10B981) : const Color(0xFF15803D),
+          //           fontSize: 12,
+          //           fontWeight: FontWeight.w900,
+          //         ),
+          //       ),
+          //     ],
+          //   ),
+          // ),
         ],
       ),
     );

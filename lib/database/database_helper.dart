@@ -22,10 +22,25 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 2,
+      version: 3,
       onCreate: _onCreate,
       onUpgrade: (db, oldVersion, newVersion) async {
-        // Upgrade logic if needed
+        if (oldVersion < 3) {
+          final existingCols = await db.rawQuery('PRAGMA table_info(sales)');
+          final colNames = existingCols.map((c) => c['name']?.toString()).toSet();
+          if (!colNames.contains('paid_amount')) {
+            await db.execute('ALTER TABLE sales ADD COLUMN paid_amount REAL DEFAULT 0.0');
+          }
+          if (!colNames.contains('credit_amount')) {
+            await db.execute('ALTER TABLE sales ADD COLUMN credit_amount REAL DEFAULT 0.0');
+          }
+          if (!colNames.contains('status')) {
+            await db.execute("ALTER TABLE sales ADD COLUMN status TEXT DEFAULT 'completed'");
+          }
+          if (!colNames.contains('notes')) {
+            await db.execute('ALTER TABLE sales ADD COLUMN notes TEXT');
+          }
+        }
       },
     );
   }
@@ -255,6 +270,10 @@ class DatabaseHelper {
         tax REAL DEFAULT 0.0,
         discount REAL DEFAULT 0.0,
         total REAL DEFAULT 0.0,
+        paid_amount REAL DEFAULT 0.0,
+        credit_amount REAL DEFAULT 0.0,
+        status TEXT DEFAULT 'completed',
+        notes TEXT,
         items TEXT,
         created_at TEXT,
         sync_status INTEGER DEFAULT 0
@@ -293,132 +312,11 @@ class DatabaseHelper {
   }
 
   Future<void> _seedInitialData(Database db) async {
-    final now = DateTime.now().toIso8601String();
-
-    // Default Store Profile
-    await db.insert('store_profile', {
-      'id': 1,
-      'data': jsonEncode({
-        'store_name': 'Nova POS Store',
-        'legal_name': 'Nova POS Solutions',
-        'address_line1': 'Main Street',
-        'address_line2': 'Suite 100',
-        'city': 'Colombo',
-        'phone': '0777123456',
-        'email': 'info@novapos.com',
-        'tax_number': 'TAX-12345',
-        'currency_code': 'LKR',
-        'receipt_footer': 'Thank you for shopping with us!',
-        'status': true,
-      })
-    });
-
-    // Default Categories
-    await db.insert('categories', {'name': 'General', 'description': 'General items', 'status': 1});
-    await db.insert('categories', {'name': 'Beverages', 'description': 'Drinks and juices', 'status': 1});
-    await db.insert('categories', {'name': 'Groceries', 'description': 'Daily essentials', 'status': 1});
-
-    // Default Brands
-    await db.insert('brands', {'name': 'Generic', 'description': 'Generic Brand', 'status': 1});
-
-    // Default Units
-    await db.insert('units', {'name': 'Piece', 'short_name': 'Pcs', 'status': 1});
-    await db.insert('units', {'name': 'Kilogram', 'short_name': 'Kg', 'status': 1});
-
-    // Default Taxes
-    await db.insert('taxes', {'name': 'No Tax', 'rate': 0.0, 'status': 1});
-    await db.insert('taxes', {'name': 'VAT 15%', 'rate': 15.0, 'status': 1});
-
-    // Default Discounts
-    await db.insert('discounts', {'name': 'No Discount', 'type': 'percentage', 'value': 0.0, 'status': 1});
-    await db.insert('discounts', {'name': 'Promo 10%', 'type': 'percentage', 'value': 10.0, 'status': 1});
-
-    // Default Roles
+    // System Roles (required for cashier registration & role mapping)
     await db.insert('roles', {'id': 1, 'name': 'Super Admin', 'description': 'Full System Access'});
     await db.insert('roles', {'id': 2, 'name': 'Cashier', 'description': 'POS Terminal User'});
 
-    // Default Branch
-    await db.insert('branches', {'id': 1, 'name': 'Main Branch', 'code': 'MAIN', 'address': 'Colombo', 'phone': '0777123456', 'status': 1});
-
-    // Default Users
-    await db.insert('users', {
-      'id': 1,
-      'username': 'admin',
-      'password': '123456',
-      'name': 'Super Admin',
-      'phone': '0777123456',
-      'email': 'admin@novapos.com',
-      'role_id': 1,
-      'branch_id': 1,
-      'status': 1
-    });
-
-    // Default Customers
-    await db.insert('customers', {
-      'id': 1,
-      'name': 'Walk-in Customer',
-      'phone': '0000000000',
-      'email': 'walkin@novapos.com',
-      'address': 'N/A',
-      'credit_limit': 0.0,
-      'balance': 0.0,
-      'status': 1
-    });
-
-    // Default Sample Products
-    await db.insert('products', {
-      'id': 1,
-      'name': 'Sample Product 1',
-      'product_code': 'PROD001',
-      'barcode': '100001',
-      'description': 'Sample item for offline testing',
-      'category_id': 1,
-      'brand_id': 1,
-      'unit_id': 1,
-      'cost_price': 80.0,
-      'selling_price': 100.0,
-      'price': 100.0,
-      'wholesale_price': 90.0,
-      'stock_quantity': 100.0,
-      'stock': 100.0,
-      'minimum_stock': 5.0,
-      'tax_rate': 0.0,
-      'discount_rate': 0.0,
-      'category': 'General',
-      'unit_name': 'Pcs',
-      'is_weighted': 0,
-      'status': 1,
-      'created_at': now,
-      'updated_at': now
-    });
-
-    await db.insert('products', {
-      'id': 2,
-      'name': 'Sample Product 2',
-      'product_code': 'PROD002',
-      'barcode': '100002',
-      'description': 'Sample beverage item',
-      'category_id': 2,
-      'brand_id': 1,
-      'unit_id': 1,
-      'cost_price': 150.0,
-      'selling_price': 200.0,
-      'price': 200.0,
-      'wholesale_price': 180.0,
-      'stock_quantity': 50.0,
-      'stock': 50.0,
-      'minimum_stock': 10.0,
-      'tax_rate': 0.0,
-      'discount_rate': 0.0,
-      'category': 'Beverages',
-      'unit_name': 'Pcs',
-      'is_weighted': 0,
-      'status': 1,
-      'created_at': now,
-      'updated_at': now
-    });
-
-    // Default Settings
+    // Default App Configuration Settings
     await db.insert('pos_settings', {
       'key': 'posSettings',
       'value': jsonEncode({
@@ -433,7 +331,7 @@ class DatabaseHelper {
     await db.insert('pos_settings', {
       'key': 'posSettingsPaymentMethods',
       'value': jsonEncode({
-        'methods': ['Cash', 'Card', 'Credit', 'Online']
+        'methods': ['Cash', 'Card', 'Credit', 'Wallet']
       })
     });
 
@@ -442,7 +340,7 @@ class DatabaseHelper {
       'value': jsonEncode({
         'show_logo': true,
         'show_footer': true,
-        'header_title': 'NOVA POS',
+        'header_title': '',
         'footer_message': 'Thank you for your business!'
       })
     });
@@ -514,37 +412,183 @@ class DatabaseHelper {
     final db = await database;
 
     try {
+      List<Map<String, dynamic>> rawRows;
       if (search != null && search.trim().isNotEmpty) {
         final queryStr = '%${search.trim()}%';
         if (table == 'products') {
-          return await db.query(
+          rawRows = await db.query(
             table,
             where: 'name LIKE ? OR product_code LIKE ? OR barcode LIKE ?',
             whereArgs: [queryStr, queryStr, queryStr],
             orderBy: 'id DESC',
           );
         } else if (table == 'categories' || table == 'brands' || table == 'units' || table == 'taxes' || table == 'discounts' || table == 'roles') {
-          return await db.query(
+          rawRows = await db.query(
             table,
             where: 'name LIKE ?',
             whereArgs: [queryStr],
             orderBy: 'id DESC',
           );
         } else if (table == 'customers' || table == 'suppliers' || table == 'users' || table == 'branches') {
-          return await db.query(
+          rawRows = await db.query(
             table,
             where: 'name LIKE ? OR phone LIKE ?',
             whereArgs: [queryStr, queryStr],
             orderBy: 'id DESC',
           );
+        } else {
+          rawRows = await db.query(table, orderBy: 'id DESC');
         }
+      } else {
+        rawRows = await db.query(table, orderBy: 'id DESC');
       }
 
-      return await db.query(table, orderBy: 'id DESC');
+      return await _enrichRows(db, table, rawRows);
     } catch (e) {
       debugPrint('Error querying table $table for endpoint $endpoint: $e');
       return [];
     }
+  }
+
+  Future<Map<int, Map<String, dynamic>>> _lookupMapById(
+    Database db,
+    String table,
+  ) async {
+    try {
+      final rows = await db.query(table);
+      return {
+        for (final row in rows)
+          if (row['id'] is int) row['id'] as int: row,
+      };
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> _enrichRows(
+    Database db,
+    String table,
+    List<Map<String, dynamic>> rawRows,
+  ) async {
+    if (rawRows.isEmpty) return rawRows;
+    final rows = rawRows.map((r) => Map<String, dynamic>.from(r)).toList();
+
+    switch (table) {
+      case 'products':
+        final categories = await _lookupMapById(db, 'categories');
+        final brands = await _lookupMapById(db, 'brands');
+        final units = await _lookupMapById(db, 'units');
+        for (final row in rows) {
+          final catId = int.tryParse(row['category_id']?.toString() ?? '');
+          if (catId != null && categories[catId] != null) {
+            final catName = categories[catId]!['name']?.toString();
+            if (catName != null && catName.isNotEmpty) {
+              row['category_name'] = catName;
+              row['category'] = catName;
+            }
+          }
+          final brandId = int.tryParse(row['brand_id']?.toString() ?? '');
+          if (brandId != null && brands[brandId] != null) {
+            row['brand_name'] = brands[brandId]!['name']?.toString();
+          }
+          final unitId = int.tryParse(row['unit_id']?.toString() ?? '');
+          if (unitId != null && units[unitId] != null) {
+            final shortName = units[unitId]!['short_name']?.toString();
+            final name = units[unitId]!['name']?.toString();
+            row['unit_name'] = (shortName != null && shortName.isNotEmpty)
+                ? shortName
+                : (name ?? row['unit_name']);
+          }
+        }
+        break;
+
+      case 'customer_credit_transactions':
+        final customers = await _lookupMapById(db, 'customers');
+        for (final row in rows) {
+          final custId = int.tryParse(row['customer_id']?.toString() ?? '');
+          final cust = custId != null ? customers[custId] : null;
+          row['customer_name'] =
+              cust?['name']?.toString() ?? 'Walk-in customer';
+          if (cust?['phone'] != null && cust!['phone'].toString().isNotEmpty) {
+            row['customer_phone'] = cust['phone'].toString();
+          }
+        }
+        break;
+
+      case 'stock_movements':
+        final products = await _lookupMapById(db, 'products');
+        for (final row in rows) {
+          final prodId = int.tryParse(row['product_id']?.toString() ?? '');
+          final prod = prodId != null ? products[prodId] : null;
+          row['product_name'] = prod?['name']?.toString() ?? 'Unknown product';
+          row['product_code'] =
+              prod?['product_code']?.toString() ?? prod?['barcode']?.toString() ?? '-';
+          row['remarks'] ??= row['note'];
+        }
+        break;
+
+      case 'product_suppliers':
+        final products = await _lookupMapById(db, 'products');
+        final suppliers = await _lookupMapById(db, 'suppliers');
+        for (final row in rows) {
+          final prodId = int.tryParse(row['product_id']?.toString() ?? '');
+          final supId = int.tryParse(row['supplier_id']?.toString() ?? '');
+          row['product_name'] =
+              products[prodId]?['name']?.toString() ?? 'Unknown product';
+          row['supplier_name'] =
+              suppliers[supId]?['name']?.toString() ?? 'Unknown supplier';
+        }
+        break;
+
+      case 'product_batches':
+      case 'product_images':
+      case 'product_variants':
+        final products = await _lookupMapById(db, 'products');
+        for (final row in rows) {
+          final prodId = int.tryParse(row['product_id']?.toString() ?? '');
+          final prod = prodId != null ? products[prodId] : null;
+          row['product_name'] = prod?['name']?.toString() ?? 'Unknown product';
+          if (prod?['product_code'] != null) {
+            row['product_code'] = prod!['product_code'].toString();
+          }
+        }
+        break;
+
+      case 'users':
+        final roles = await _lookupMapById(db, 'roles');
+        final branches = await _lookupMapById(db, 'branches');
+        for (final row in rows) {
+          final roleId = int.tryParse(row['role_id']?.toString() ?? '');
+          final branchId = int.tryParse(row['branch_id']?.toString() ?? '');
+          row['role_name'] =
+              roles[roleId]?['name']?.toString() ?? (roleId == 1 ? 'Super Admin' : 'Cashier');
+          row['branch_name'] =
+              branches[branchId]?['name']?.toString() ?? 'Main Branch';
+        }
+        break;
+
+      case 'sales':
+        final customers = await _lookupMapById(db, 'customers');
+        for (final row in rows) {
+          final existingName = row['customer_name']?.toString().trim() ?? '';
+          if (existingName.isEmpty) {
+            final custId = int.tryParse(row['customer_id']?.toString() ?? '');
+            row['customer_name'] =
+                customers[custId]?['name']?.toString() ?? 'Walk-in customer';
+          }
+        }
+        break;
+    }
+
+    return rows;
+  }
+
+  Future<Set<String>> _tableColumns(Database db, String table) async {
+    final info = await db.rawQuery('PRAGMA table_info($table)');
+    return info
+        .map((row) => row['name']?.toString())
+        .whereType<String>()
+        .toSet();
   }
 
   Future<int> insertEndpoint(String endpoint, Map<String, dynamic> rawData) async {
@@ -554,7 +598,7 @@ class DatabaseHelper {
     final data = Map<String, dynamic>.from(rawData);
     data.remove('id'); // Auto-increment
 
-    // Set prices/stock fallbacks for product
+    // Set prices/stock/relation name fallbacks for product
     if (table == 'products') {
       if (data['selling_price'] != null && data['price'] == null) {
         data['price'] = _toDouble(data['selling_price']);
@@ -568,11 +612,79 @@ class DatabaseHelper {
       if (data['stock'] != null && data['stock_quantity'] == null) {
         data['stock_quantity'] = _toDouble(data['stock']);
       }
+      await _populateProductRelationNames(db, data);
       data['created_at'] = DateTime.now().toIso8601String();
       data['updated_at'] = DateTime.now().toIso8601String();
+    } else if (table == 'customer_credit_transactions') {
+      final type = (data['transaction_type'] ?? data['type'] ?? 'credit_sale')
+          .toString()
+          .toLowerCase();
+      final amount = _toDouble(data['amount']);
+      final customerId = int.tryParse(data['customer_id']?.toString() ?? '');
+      data['transaction_type'] = type;
+      if (data['note'] == null && data['remarks'] != null) {
+        data['note'] = data['remarks'].toString();
+      }
+      data['created_at'] ??= DateTime.now().toIso8601String();
+
+      if (customerId != null) {
+        final custRows = await db.query(
+          'customers',
+          where: 'id = ?',
+          whereArgs: [customerId],
+          limit: 1,
+        );
+        if (custRows.isNotEmpty) {
+          final currentBalance = _toDouble(custRows.first['balance']);
+          final double newBalance = type == 'payment'
+              ? (currentBalance - amount).clamp(0.0, double.infinity).toDouble()
+              : currentBalance + amount;
+          data['balance_after'] = newBalance;
+          await db.update(
+            'customers',
+            {'balance': newBalance},
+            where: 'id = ?',
+            whereArgs: [customerId],
+          );
+        }
+      }
+    } else if (table == 'stock_movements') {
+      final type = (data['type'] ?? 'adjustment').toString().toLowerCase();
+      final qty = _toDouble(data['quantity']);
+      final productId = int.tryParse(data['product_id']?.toString() ?? '');
+      if (data['note'] == null && data['remarks'] != null) {
+        data['note'] = data['remarks'].toString();
+      }
+      data['created_at'] ??= DateTime.now().toIso8601String();
+
+      if (productId != null && qty != 0) {
+        if (type == 'sale') {
+          await reduceProductStock(productId, qty.abs());
+        } else if (type == 'purchase' || type == 'return') {
+          await db.rawUpdate(
+            'UPDATE products SET stock_quantity = stock_quantity + ?, stock = stock + ? WHERE id = ?',
+            [qty.abs(), qty.abs(), productId],
+          );
+        } else if (type == 'adjustment') {
+          await db.rawUpdate(
+            'UPDATE products SET stock_quantity = MAX(0, stock_quantity + ?), stock = MAX(0, stock + ?) WHERE id = ?',
+            [qty, qty, productId],
+          );
+        }
+      }
     }
 
-    return await db.insert(table, data, conflictAlgorithm: ConflictAlgorithm.replace);
+    // Normalize booleans to 1/0 for SQLite and strip unknown columns
+    final validCols = await _tableColumns(db, table);
+    final sanitized = <String, dynamic>{};
+    for (final entry in data.entries) {
+      if (validCols.isEmpty || validCols.contains(entry.key)) {
+        final val = entry.value;
+        sanitized[entry.key] = val is bool ? (val ? 1 : 0) : val;
+      }
+    }
+
+    return await db.insert(table, sanitized, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   Future<int> updateEndpoint(String endpoint, int id, Map<String, dynamic> rawData) async {
@@ -585,10 +697,59 @@ class DatabaseHelper {
     if (table == 'products') {
       if (data['selling_price'] != null) data['price'] = _toDouble(data['selling_price']);
       if (data['stock_quantity'] != null) data['stock'] = _toDouble(data['stock_quantity']);
+      await _populateProductRelationNames(db, data);
       data['updated_at'] = DateTime.now().toIso8601String();
     }
 
-    return await db.update(table, data, where: 'id = ?', whereArgs: [id]);
+    final validCols = await _tableColumns(db, table);
+    final sanitized = <String, dynamic>{};
+    for (final entry in data.entries) {
+      if (validCols.isEmpty || validCols.contains(entry.key)) {
+        final val = entry.value;
+        sanitized[entry.key] = val is bool ? (val ? 1 : 0) : val;
+      }
+    }
+
+    return await db.update(table, sanitized, where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<void> _populateProductRelationNames(
+    Database db,
+    Map<String, dynamic> data,
+  ) async {
+    final categoryId = int.tryParse(data['category_id']?.toString() ?? '');
+    if (categoryId != null) {
+      final rows = await db.query(
+        'categories',
+        columns: ['name'],
+        where: 'id = ?',
+        whereArgs: [categoryId],
+        limit: 1,
+      );
+      if (rows.isNotEmpty && rows.first['name'] != null) {
+        data['category'] = rows.first['name'].toString();
+      }
+    }
+
+    final unitId = int.tryParse(data['unit_id']?.toString() ?? '');
+    if (unitId != null) {
+      final rows = await db.query(
+        'units',
+        columns: ['short_name', 'name'],
+        where: 'id = ?',
+        whereArgs: [unitId],
+        limit: 1,
+      );
+      if (rows.isNotEmpty) {
+        final shortName = rows.first['short_name']?.toString();
+        final name = rows.first['name']?.toString();
+        if (shortName != null && shortName.isNotEmpty) {
+          data['unit_name'] = shortName;
+        } else if (name != null && name.isNotEmpty) {
+          data['unit_name'] = name;
+        }
+      }
+    }
   }
 
   Future<int> deleteEndpoint(String endpoint, int id) async {
@@ -626,7 +787,170 @@ class DatabaseHelper {
     );
   }
 
-  // --- Reports Calculation ---
+  // --- Reports & Dashboard Calculation ---
+
+  bool _isCompletedSale(Map<String, dynamic> sale) {
+    final status = sale['status']?.toString().toLowerCase() ?? 'completed';
+    return status != 'held' && status != 'cancelled' && status != 'void';
+  }
+
+  double _saleCollected(Map<String, dynamic> sale) {
+    final total = _toDouble(sale['total']);
+    final method = (sale['payment_method'] ?? 'cash').toString().toLowerCase();
+    final hasPaid = sale.containsKey('paid_amount') && sale['paid_amount'] != null;
+    final hasCredit = sale.containsKey('credit_amount') && sale['credit_amount'] != null;
+
+    if (method.contains('credit')) {
+      if (hasPaid) return _toDouble(sale['paid_amount']).clamp(0.0, total);
+      if (hasCredit) return (total - _toDouble(sale['credit_amount'])).clamp(0.0, total);
+      return 0.0;
+    }
+    if (hasPaid) {
+      final paid = _toDouble(sale['paid_amount']);
+      if (paid > 0) return paid > total ? total : paid;
+    }
+    return total;
+  }
+
+  double _saleCreditDue(Map<String, dynamic> sale) {
+    final total = _toDouble(sale['total']);
+    final method = (sale['payment_method'] ?? 'cash').toString().toLowerCase();
+    final hasCredit = sale.containsKey('credit_amount') && sale['credit_amount'] != null;
+    if (hasCredit) {
+      final credit = _toDouble(sale['credit_amount']);
+      if (credit > 0 || !method.contains('credit')) return credit;
+    }
+    if (method.contains('credit')) {
+      return (total - _saleCollected(sale)).clamp(0.0, total);
+    }
+    return 0.0;
+  }
+
+  List<Map<String, dynamic>> _parseSaleItems(dynamic rawItems) {
+    if (rawItems is List) {
+      return rawItems
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    }
+    if (rawItems is String && rawItems.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawItems);
+        if (decoded is List) {
+          return decoded
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+        }
+      } catch (_) {}
+    }
+    return const [];
+  }
+
+  Future<Map<String, dynamic>> getDashboardSummary() async {
+    final db = await database;
+    final allSales = await db.query('sales', orderBy: 'id DESC');
+    final completedSales = allSales.where(_isCompletedSale).toList();
+    final storeProfile = await getStoreProfile();
+    final now = DateTime.now();
+
+    double netSales = 0.0;
+    double collected = 0.0;
+    double creditDue = 0.0;
+    double itemsSold = 0.0;
+    double todaySales = 0.0;
+
+    final Map<String, Map<String, dynamic>> cashierMap = {};
+
+    // Prepare last 7 calendar days chart buckets (oldest -> today)
+    const dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    final List<DateTime> last7Days = List.generate(7, (i) {
+      final d = now.subtract(Duration(days: 6 - i));
+      return DateTime(d.year, d.month, d.day);
+    });
+    final Map<String, double> dailyTotals = {
+      for (final d in last7Days)
+        '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}': 0.0,
+    };
+
+    for (final sale in completedSales) {
+      final total = _toDouble(sale['total']);
+      final saleCollected = _saleCollected(sale);
+      final saleCredit = _saleCreditDue(sale);
+
+      netSales += total;
+      collected += saleCollected;
+      creditDue += saleCredit;
+
+      final items = _parseSaleItems(sale['items']);
+      for (final item in items) {
+        itemsSold += _toDouble(item['quantity'] ?? item['qty'] ?? 1);
+      }
+
+      final createdAt = DateTime.tryParse(sale['created_at']?.toString() ?? '');
+      if (createdAt != null) {
+        if (createdAt.year == now.year &&
+            createdAt.month == now.month &&
+            createdAt.day == now.day) {
+          todaySales += total;
+        }
+        final key =
+            '${createdAt.year}-${createdAt.month.toString().padLeft(2, '0')}-${createdAt.day.toString().padLeft(2, '0')}';
+        if (dailyTotals.containsKey(key)) {
+          dailyTotals[key] = (dailyTotals[key] ?? 0.0) + total;
+        }
+      }
+
+      final cashier = (sale['cashier_name']?.toString().trim().isNotEmpty ?? false)
+          ? sale['cashier_name'].toString().trim()
+          : 'Cashier';
+      cashierMap.putIfAbsent(cashier, () => {
+        'cashier_name': cashier,
+        'role': 'Cashier',
+        'total_sales': 0.0,
+        'collected': 0.0,
+        'credit': 0.0,
+        'sales_count': 0,
+      });
+      cashierMap[cashier]!['total_sales'] =
+          (cashierMap[cashier]!['total_sales'] as double) + total;
+      cashierMap[cashier]!['collected'] =
+          (cashierMap[cashier]!['collected'] as double) + saleCollected;
+      cashierMap[cashier]!['credit'] =
+          (cashierMap[cashier]!['credit'] as double) + saleCredit;
+      cashierMap[cashier]!['sales_count'] =
+          (cashierMap[cashier]!['sales_count'] as int) + 1;
+    }
+
+    final chart = last7Days.map((d) {
+      final key =
+          '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+      return {
+        'label': dayLabels[d.weekday - 1],
+        'date': key,
+        'total': dailyTotals[key] ?? 0.0,
+      };
+    }).toList();
+
+    const todayTarget = 100000.0;
+    final targetProgress = todayTarget > 0 ? (todaySales / todayTarget) * 100 : 0.0;
+
+    return {
+      'store_profile': storeProfile,
+      'metrics': {
+        'net_sales': netSales,
+        'collected': collected,
+        'credit_due': creditDue,
+        'items_sold': itemsSold,
+        'today_sales': todaySales,
+        'today_target': todayTarget,
+        'target_progress': targetProgress,
+      },
+      'chart': chart,
+      'cashier_summaries': cashierMap.values.toList(),
+      'recent_sales': completedSales.take(10).toList(),
+    };
+  }
 
   Future<Map<String, dynamic>> generateReport(
     String endpoint, {
@@ -635,38 +959,46 @@ class DatabaseHelper {
   }) async {
     final db = await database;
     final allSales = await db.query('sales', orderBy: 'id DESC');
+    final completedSales = allSales.where(_isCompletedSale).toList();
 
-    List<Map<String, dynamic>> filteredSales = [];
-
+    final List<Map<String, dynamic>> filteredSales = [];
     final now = DateTime.now();
-    for (var sale in allSales) {
+    final filterLower = dateFilter.toLowerCase();
+
+    for (final sale in completedSales) {
       final dateStr = sale['created_at']?.toString();
       if (dateStr == null) {
-        filteredSales.add(sale);
+        if (filterLower == 'all') filteredSales.add(sale);
         continue;
       }
       final date = DateTime.tryParse(dateStr);
       if (date == null) {
-        filteredSales.add(sale);
+        if (filterLower == 'all') filteredSales.add(sale);
         continue;
       }
 
-      if (dateFilter == 'Today') {
+      if (filterLower == 'today' || filterLower == 'daily') {
         if (date.year == now.year && date.month == now.month && date.day == now.day) {
           filteredSales.add(sale);
         }
-      } else if (dateFilter == 'This Week') {
-        final startOfWeek = now.subtract(Duration(days: now.weekday - 1));
-        if (date.isAfter(startOfWeek.subtract(const Duration(seconds: 1)))) {
+      } else if (filterLower == 'this week' || filterLower == 'weekly') {
+        final startOfWeekRaw = now.subtract(Duration(days: now.weekday - 1));
+        final startOfWeek = DateTime(startOfWeekRaw.year, startOfWeekRaw.month, startOfWeekRaw.day);
+        if (!date.isBefore(startOfWeek)) {
           filteredSales.add(sale);
         }
-      } else if (dateFilter == 'This Month') {
+      } else if (filterLower == 'this month' || filterLower == 'monthly') {
         if (date.year == now.year && date.month == now.month) {
           filteredSales.add(sale);
         }
-      } else if (dateFilter == 'Custom' && customRange != null) {
-        if (date.isAfter(customRange.start.subtract(const Duration(seconds: 1))) &&
-            date.isBefore(customRange.end.add(const Duration(days: 1)))) {
+      } else if (filterLower == 'yearly' || filterLower == 'this year') {
+        if (date.year == now.year) {
+          filteredSales.add(sale);
+        }
+      } else if (filterLower == 'custom' && customRange != null) {
+        final start = DateTime(customRange.start.year, customRange.start.month, customRange.start.day);
+        final endExclusive = DateTime(customRange.end.year, customRange.end.month, customRange.end.day + 1);
+        if (!date.isBefore(start) && date.isBefore(endExclusive)) {
           filteredSales.add(sale);
         }
       } else {
@@ -676,36 +1008,59 @@ class DatabaseHelper {
 
     double grossSales = 0.0;
     double netSales = 0.0;
+    double collectedTotal = 0.0;
+    double creditDueTotal = 0.0;
     double totalTax = 0.0;
     double totalDiscount = 0.0;
     double cashSales = 0.0;
     double cardSales = 0.0;
+    double walletSales = 0.0;
     double creditSales = 0.0;
+    double totalItemsSold = 0.0;
+    int cashCount = 0;
+    int cardCount = 0;
+    int walletCount = 0;
+    int creditCount = 0;
 
-    for (var sale in filteredSales) {
+    for (final sale in filteredSales) {
       final total = _toDouble(sale['total']);
       final subtotal = _toDouble(sale['subtotal']);
       final tax = _toDouble(sale['tax']);
       final discount = _toDouble(sale['discount']);
-      final method = (sale['payment_method'] ?? 'Cash').toString().toLowerCase();
+      final saleCollected = _saleCollected(sale);
+      final saleCredit = _saleCreditDue(sale);
+      final method = (sale['payment_method'] ?? 'cash').toString().toLowerCase();
 
       grossSales += subtotal > 0 ? subtotal : total;
       netSales += total;
+      collectedTotal += saleCollected;
+      creditDueTotal += saleCredit;
       totalTax += tax;
       totalDiscount += discount;
 
-      if (method.contains('cash')) {
-        cashSales += total;
+      for (final item in _parseSaleItems(sale['items'])) {
+        totalItemsSold += _toDouble(item['quantity'] ?? item['qty'] ?? 1);
+      }
+
+      if (method.contains('credit')) {
+        creditSales += saleCredit;
+        creditCount += 1;
+        if (saleCollected > 0) {
+          cashSales += saleCollected;
+        }
       } else if (method.contains('card')) {
         cardSales += total;
-      } else if (method.contains('credit')) {
-        creditSales += total;
+        cardCount += 1;
+      } else if (method.contains('mobile') || method.contains('wallet') || method.contains('online')) {
+        walletSales += total;
+        walletCount += 1;
+      } else {
+        cashSales += total;
+        cashCount += 1;
       }
     }
 
     final totalOrders = filteredSales.length;
-
-    // Report specific payload building
     final cleanEndpoint = endpoint.replaceAll('/api/', '');
 
     if (cleanEndpoint.contains('summary')) {
@@ -713,40 +1068,46 @@ class DatabaseHelper {
         'total_sales': netSales,
         'gross_sales': grossSales,
         'net_sales': netSales,
+        'collected': collectedTotal,
+        'credit_due': creditDueTotal,
         'total_orders': totalOrders,
+        'items_sold': totalItemsSold,
         'total_tax': totalTax,
         'total_discount': totalDiscount,
         'cash_sales': cashSales,
         'card_sales': cardSales,
+        'wallet_sales': walletSales,
         'credit_sales': creditSales,
       };
     }
 
     if (cleanEndpoint.contains('cashiers')) {
-      Map<String, Map<String, dynamic>> cashierMap = {};
-      for (var sale in filteredSales) {
-        final cashier = sale['cashier_name']?.toString() ?? 'Cashier';
+      final Map<String, Map<String, dynamic>> cashierMap = {};
+      for (final sale in filteredSales) {
+        final cashier = (sale['cashier_name']?.toString().trim().isNotEmpty ?? false)
+            ? sale['cashier_name'].toString().trim()
+            : 'Cashier';
         final total = _toDouble(sale['total']);
-        final method = sale['payment_method']?.toString().toLowerCase() ?? 'cash';
+        final saleCollected = _saleCollected(sale);
+        final saleCredit = _saleCreditDue(sale);
 
-        if (!cashierMap.containsKey(cashier)) {
-          cashierMap[cashier] = {
-            'cashier_name': cashier,
-            'role': 'Cashier',
-            'total_sales': 0.0,
-            'collected': 0.0,
-            'credit': 0.0,
-            'sales_count': 0,
-          };
-        }
+        cashierMap.putIfAbsent(cashier, () => {
+          'cashier_name': cashier,
+          'role': 'Cashier',
+          'total_sales': 0.0,
+          'collected': 0.0,
+          'credit': 0.0,
+          'sales_count': 0,
+        });
 
-        cashierMap[cashier]!['total_sales'] += total;
-        cashierMap[cashier]!['sales_count'] += 1;
-        if (method.contains('credit')) {
-          cashierMap[cashier]!['credit'] += total;
-        } else {
-          cashierMap[cashier]!['collected'] += total;
-        }
+        cashierMap[cashier]!['total_sales'] =
+            (cashierMap[cashier]!['total_sales'] as double) + total;
+        cashierMap[cashier]!['collected'] =
+            (cashierMap[cashier]!['collected'] as double) + saleCollected;
+        cashierMap[cashier]!['credit'] =
+            (cashierMap[cashier]!['credit'] as double) + saleCredit;
+        cashierMap[cashier]!['sales_count'] =
+            (cashierMap[cashier]!['sales_count'] as int) + 1;
       }
 
       return {
@@ -755,36 +1116,69 @@ class DatabaseHelper {
       };
     }
 
+    if (cleanEndpoint.contains('payments')) {
+      final paymentRows = [
+        {'method': 'Cash', 'orders': cashCount, 'total_amount': cashSales},
+        {'method': 'Card', 'orders': cardCount, 'total_amount': cardSales},
+        {'method': 'Wallet / Mobile', 'orders': walletCount, 'total_amount': walletSales},
+        {'method': 'Credit', 'orders': creditCount, 'total_amount': creditSales},
+      ];
+      return {
+        'collected': collectedTotal,
+        'credit_due': creditDueTotal,
+        'payments': paymentRows,
+        'rows': paymentRows,
+      };
+    }
+
+    if (cleanEndpoint.contains('tax')) {
+      return {
+        'gross_sales': grossSales,
+        'total_discount': totalDiscount,
+        'total_tax': totalTax,
+        'net_sales': netSales,
+        'total_orders': totalOrders,
+        'rows': filteredSales.map((s) => {
+          'invoice_number': s['invoice_number'],
+          'subtotal': s['subtotal'],
+          'discount': s['discount'],
+          'tax': s['tax'],
+          'total': s['total'],
+          'created_at': s['created_at'],
+        }).toList(),
+      };
+    }
+
     if (cleanEndpoint.contains('products') || cleanEndpoint.contains('items')) {
-      Map<String, Map<String, dynamic>> itemMap = {};
-      for (var sale in filteredSales) {
-        final rawItems = sale['items'];
-        List items = [];
-        if (rawItems is String) {
-          try {
-            items = jsonDecode(rawItems);
-          } catch (_) {}
-        } else if (rawItems is List) {
-          items = rawItems;
-        }
+      final allProducts = await db.query('products', columns: ['id', 'name']);
+      final productNameById = {
+        for (final p in allProducts) p['id']?.toString() ?? '': p['name']?.toString() ?? 'Item',
+      };
 
-        for (var item in items) {
-          if (item is Map) {
-            final name = item['name'] ?? item['product_name'] ?? 'Item';
-            final qty = _toDouble(item['quantity'] ?? item['qty'] ?? 1);
-            final price = _toDouble(item['price'] ?? item['unit_price'] ?? item['selling_price']);
-            final total = qty * price;
+      final Map<String, Map<String, dynamic>> itemMap = {};
+      for (final sale in filteredSales) {
+        final items = _parseSaleItems(sale['items']);
+        for (final item in items) {
+          final productId = (item['product_id'] ?? item['id'])?.toString() ?? '';
+          final name = (item['name'] ??
+                  item['product_name'] ??
+                  productNameById[productId] ??
+                  'Item')
+              .toString();
+          final qty = _toDouble(item['quantity'] ?? item['qty'] ?? 1);
+          final price = _toDouble(item['price'] ?? item['unit_price'] ?? item['selling_price']);
+          final lineTotal = _toDouble(item['line_total']);
+          final total = lineTotal > 0 ? lineTotal : qty * price;
 
-            if (!itemMap.containsKey(name.toString())) {
-              itemMap[name.toString()] = {
-                'product_name': name.toString(),
-                'quantity_sold': 0.0,
-                'total_revenue': 0.0,
-              };
-            }
-            itemMap[name.toString()]!['quantity_sold'] += qty;
-            itemMap[name.toString()]!['total_revenue'] += total;
-          }
+          itemMap.putIfAbsent(name, () => {
+            'product_name': name,
+            'quantity_sold': 0.0,
+            'total_revenue': 0.0,
+          });
+          itemMap[name]!['quantity_sold'] =
+              (itemMap[name]!['quantity_sold'] as double) + qty;
+          itemMap[name]!['total_revenue'] =
+              (itemMap[name]!['total_revenue'] as double) + total;
         }
       }
 
@@ -796,8 +1190,8 @@ class DatabaseHelper {
 
     if (cleanEndpoint.contains('inventory')) {
       final products = await db.query('products');
-      List<Map<String, dynamic>> invList = [];
-      for (var p in products) {
+      final List<Map<String, dynamic>> invList = [];
+      for (final p in products) {
         final stock = _toDouble(p['stock_quantity'] ?? p['stock']);
         final minStock = _toDouble(p['minimum_stock']);
         invList.add({
@@ -815,21 +1209,52 @@ class DatabaseHelper {
     }
 
     if (cleanEndpoint.contains('credit')) {
-      final customers = await db.query('customers', where: 'balance > 0');
-      final txns = await db.query('customer_credit_transactions');
+      final rawCustomers = await db.query('customers', where: 'balance > 0', orderBy: 'balance DESC');
+      final rawTxns = await db.query('customer_credit_transactions', orderBy: 'id DESC');
+      final enrichedTxns = await _enrichRows(db, 'customer_credit_transactions', rawTxns);
+      final customers = rawCustomers.map((c) => {
+        'customer_name': c['name'],
+        'phone': c['phone'],
+        'credit_limit': c['credit_limit'],
+        'balance_due': c['balance'],
+      }).toList();
+      final transactions = enrichedTxns.map((t) => {
+        'customer_name': t['customer_name'],
+        'type': t['transaction_type'],
+        'amount': t['amount'],
+        'balance_after': t['balance_after'],
+        'note': t['note'],
+        'date': t['created_at'],
+      }).toList();
+      final totalCustomerCredit = rawCustomers.fold<double>(
+        0.0,
+        (sum, c) => sum + _toDouble(c['balance']),
+      );
       return {
+        'total_credit_due': totalCustomerCredit,
+        'credit_sales_in_period': creditDueTotal,
         'customers_with_credit': customers,
-        'transactions': txns,
-        'rows': customers,
+        'transactions': transactions,
       };
     }
 
     // Default sales report list
+    final salesRows = filteredSales.map((s) => {
+      'invoice_number': s['invoice_number'],
+      'customer_name': s['customer_name'] ?? 'Walk-in customer',
+      'cashier_name': s['cashier_name'] ?? 'Cashier',
+      'payment_method': s['payment_method'] ?? 'Cash',
+      'total': s['total'],
+      'paid_amount': _saleCollected(s),
+      'credit_amount': _saleCreditDue(s),
+      'date': s['created_at'],
+    }).toList();
     return {
-      'sales': filteredSales,
-      'rows': filteredSales,
       'total_sales': netSales,
+      'collected': collectedTotal,
+      'credit_due': creditDueTotal,
       'total_orders': totalOrders,
+      'sales': salesRows,
     };
   }
 
@@ -934,29 +1359,111 @@ class DatabaseHelper {
 
   Future<int> insertSale(Map<String, dynamic> saleData) async {
     final db = await database;
+    final now = saleData['created_at']?.toString() ?? DateTime.now().toIso8601String();
+    final invoiceNumber = (saleData['invoice_number'] ?? saleData['sale_no'])?.toString() ??
+        'POS-${DateTime.now().millisecondsSinceEpoch}';
+    final status = saleData['status']?.toString().toLowerCase() ?? 'completed';
+    final isHeld = status == 'held';
+
+    final subtotal = _toDouble(saleData['subtotal']);
+    final tax = _toDouble(saleData['tax'] ?? saleData['tax_total']);
+    final discount = _toDouble(saleData['discount'] ?? saleData['discount_total']);
+    final total = _toDouble(saleData['total'] ?? saleData['grand_total']);
+    final paymentMethod = (saleData['payment_method'] ?? 'cash').toString();
+    final methodLower = paymentMethod.toLowerCase();
+
+    final rawPaid = _toDouble(saleData['paid_amount']);
+    final rawCredit = _toDouble(saleData['credit_amount'] ?? saleData['balance_amount']);
+
+    double paidAmount;
+    double creditAmount;
+    if (isHeld) {
+      paidAmount = 0.0;
+      creditAmount = 0.0;
+    } else if (methodLower.contains('credit')) {
+      creditAmount = rawCredit > 0 ? rawCredit : (total - rawPaid).clamp(0.0, total);
+      paidAmount = (total - creditAmount).clamp(0.0, total);
+    } else {
+      paidAmount = total;
+      creditAmount = 0.0;
+    }
+
+    final rawCustomerId = saleData['customer_id'];
+    final customerId = rawCustomerId is int
+        ? rawCustomerId
+        : int.tryParse(rawCustomerId?.toString() ?? '');
+
     final id = await db.insert('sales', {
-      'invoice_number': saleData['invoice_number'] ?? 'INV-${DateTime.now().millisecondsSinceEpoch}',
-      'payment_method': saleData['payment_method'] ?? 'Cash',
-      'cashier_name': saleData['cashier_name'] ?? 'Cashier',
-      'customer_name': saleData['customer_name'] ?? 'Walk-in',
-      'customer_id': saleData['customer_id'],
-      'subtotal': (saleData['subtotal'] as num?)?.toDouble() ?? 0.0,
-      'tax': (saleData['tax'] as num?)?.toDouble() ?? 0.0,
-      'discount': (saleData['discount'] as num?)?.toDouble() ?? 0.0,
-      'total': (saleData['total'] as num?)?.toDouble() ?? 0.0,
-      'items': jsonEncode(saleData['items'] ?? []),
-      'created_at': saleData['created_at'] ?? DateTime.now().toIso8601String(),
+      'invoice_number': invoiceNumber,
+      'payment_method': paymentMethod,
+      'cashier_name': (saleData['cashier_name']?.toString().trim().isNotEmpty ?? false)
+          ? saleData['cashier_name'].toString().trim()
+          : 'Cashier',
+      'customer_name': (saleData['customer_name']?.toString().trim().isNotEmpty ?? false)
+          ? saleData['customer_name'].toString().trim()
+          : 'Walk-in customer',
+      'customer_id': customerId,
+      'subtotal': subtotal,
+      'tax': tax,
+      'discount': discount,
+      'total': total,
+      'paid_amount': paidAmount,
+      'credit_amount': creditAmount,
+      'status': status,
+      'notes': saleData['notes']?.toString(),
+      'items': saleData['items'] is String
+          ? saleData['items']
+          : jsonEncode(saleData['items'] ?? []),
+      'created_at': now,
       'sync_status': 1, // 1 = local saved offline
     });
 
-    // Reduce product stocks
-    final items = saleData['items'];
-    if (items is List) {
-      for (var item in items) {
-        final productId = item['id'] ?? item['product_id'];
-        final qty = (item['quantity'] ?? item['qty'] as num?)?.toDouble() ?? 1.0;
-        if (productId != null) {
-          await reduceProductStock(productId is int ? productId : int.tryParse(productId.toString()) ?? 0, qty);
+    if (!isHeld) {
+      // 1. Reduce product stocks and record stock movements
+      final items = _parseSaleItems(saleData['items']);
+      for (final item in items) {
+        final rawProductId = item['product_id'] ?? item['id'];
+        final productId = rawProductId is int
+            ? rawProductId
+            : int.tryParse(rawProductId?.toString() ?? '');
+        final qty = _toDouble(item['quantity'] ?? item['qty'] ?? 1);
+        if (productId != null && productId > 0 && qty > 0) {
+          await reduceProductStock(productId, qty);
+          await db.insert('stock_movements', {
+            'product_id': productId,
+            'type': 'sale',
+            'quantity': qty,
+            'note': 'Sale $invoiceNumber',
+            'created_at': now,
+          });
+        }
+      }
+
+      // 2. Update customer credit balance & credit ledger for credit sales
+      if (creditAmount > 0 && customerId != null) {
+        final custRows = await db.query(
+          'customers',
+          where: 'id = ?',
+          whereArgs: [customerId],
+          limit: 1,
+        );
+        if (custRows.isNotEmpty) {
+          final currentBalance = _toDouble(custRows.first['balance']);
+          final newBalance = currentBalance + creditAmount;
+          await db.update(
+            'customers',
+            {'balance': newBalance},
+            where: 'id = ?',
+            whereArgs: [customerId],
+          );
+          await db.insert('customer_credit_transactions', {
+            'customer_id': customerId,
+            'transaction_type': 'credit_sale',
+            'amount': creditAmount,
+            'balance_after': newBalance,
+            'note': 'Credit sale $invoiceNumber',
+            'created_at': now,
+          });
         }
       }
     }
@@ -990,6 +1497,85 @@ class DatabaseHelper {
   Future<void> deleteProduct(int id) async {
     final db = await database;
     await db.delete('products', where: 'id = ?', whereArgs: [id]);
+  }
+
+  // --- User Auth & Registration Operations ---
+
+  Future<Map<String, dynamic>?> getUserByPhone(String phone) async {
+    final db = await database;
+    final trimmed = phone.trim();
+    final rows = await db.query(
+      'users',
+      where: 'phone = ? OR username = ?',
+      whereArgs: [trimmed, trimmed],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return Map<String, dynamic>.from(rows.first);
+  }
+
+  Future<Map<String, dynamic>?> getUserByEmail(String email) async {
+    final db = await database;
+    final trimmed = email.trim().toLowerCase();
+    if (trimmed.isEmpty) return null;
+    final rows = await db.query(
+      'users',
+      where: 'LOWER(email) = ?',
+      whereArgs: [trimmed],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return Map<String, dynamic>.from(rows.first);
+  }
+
+  Future<int> insertRegisteredUser(Map<String, dynamic> userData) async {
+    final db = await database;
+    final data = {
+      'username': userData['username'] ?? userData['phone'],
+      'password': userData['password'] ?? '',
+      'name': userData['name'] ?? '',
+      'phone': userData['phone'] ?? '',
+      'email': userData['email'] ?? '',
+      'role_id': 2, // Always register as Cashier
+      'branch_id': userData['branch_id'] ?? 1,
+      'status': userData['status'] ?? 1,
+    };
+    return await db.insert('users', data, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<int> upsertUserFromCloud(Map<String, dynamic> cloudUser) async {
+    final db = await database;
+    final phone = cloudUser['phone']?.toString().trim() ?? '';
+    final existing = phone.isNotEmpty ? await getUserByPhone(phone) : null;
+
+    final roleId = cloudUser['role_id'] is int
+        ? cloudUser['role_id'] as int
+        : int.tryParse(cloudUser['role_id']?.toString() ?? '') ?? 2;
+    final branchId = cloudUser['branch_id'] is int
+        ? cloudUser['branch_id'] as int
+        : int.tryParse(cloudUser['branch_id']?.toString() ?? '') ?? 1;
+    final status = cloudUser['status'] is int
+        ? cloudUser['status'] as int
+        : int.tryParse(cloudUser['status']?.toString() ?? '') ?? 1;
+
+    final data = {
+      'username': cloudUser['username']?.toString() ?? phone,
+      'password': cloudUser['password']?.toString() ?? '',
+      'name': cloudUser['name']?.toString() ?? 'Cashier',
+      'phone': phone,
+      'email': cloudUser['email']?.toString() ?? '',
+      'role_id': roleId,
+      'branch_id': branchId,
+      'status': status,
+    };
+
+    if (existing != null && existing['id'] != null) {
+      final id = existing['id'] as int;
+      await db.update('users', data, where: 'id = ?', whereArgs: [id]);
+      return id;
+    }
+
+    return await db.insert('users', data, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   double _toDouble(dynamic value) {

@@ -59,12 +59,14 @@ class _WeightInputDialogState extends State<WeightInputDialog> {
   void _submit() {
     final double? weight = double.tryParse(_value);
     if (weight != null && weight > 0) {
+      /* Removing stock check to allow negative stock sales
       if (weight > widget.stockAvailable) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('${context.tr('insufficient_stock')}: ${widget.stockAvailable} ${widget.unitName}')),
         );
         return;
       }
+      */
       Navigator.pop(context, weight);
     }
   }
@@ -81,33 +83,51 @@ class _WeightInputDialogState extends State<WeightInputDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              widget.productName,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+            Row(
+              children: [
+                const SizedBox(width: 40),
+                Expanded(
+                  child: Text(
+                    widget.productName,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close, size: 20),
+                  visualDensity: VisualDensity.compact,
+                ),
+              ],
             ),
             const SizedBox(height: 4),
             Text(
-              '${context.tr('enter_weight')} ${widget.unitName}',
+              '${context.tr('enter_weight')} (${widget.unitName})',
               style: TextStyle(color: theme.hintColor, fontSize: 13),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
               decoration: BoxDecoration(
                 color: theme.scaffoldBackgroundColor,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: colorScheme.primary.withOpacity(0.2)),
+                border: Border.all(color: colorScheme.primary.withValues(alpha: 0.25)),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(
-                    _value.isEmpty ? '0.000' : _value,
-                    style: TextStyle(
-                      fontSize: 32,
-                      fontWeight: FontWeight.w900,
-                      color: _value.isEmpty ? theme.hintColor.withOpacity(0.5) : colorScheme.onSurface,
+                  Flexible(
+                    child: Text(
+                      _value.isEmpty ? '0.000' : _value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 32,
+                        fontWeight: FontWeight.w900,
+                        color: _value.isEmpty
+                            ? theme.hintColor.withValues(alpha: 0.5)
+                            : colorScheme.onSurface,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -133,7 +153,7 @@ class _WeightInputDialogState extends State<WeightInputDialog> {
                 _NumpadButton(
                   icon: Icons.backspace_outlined,
                   onTap: _onBackspace,
-                  color: colorScheme.error.withOpacity(0.1),
+                  color: colorScheme.error.withValues(alpha: 0.1),
                   iconColor: colorScheme.error,
                 ),
               ],

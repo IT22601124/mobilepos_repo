@@ -5,16 +5,21 @@ import 'package:auto_size_text/auto_size_text.dart';
 import 'package:circular_reveal_animation/circular_reveal_animation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mpos/provider/auth_provider/auth_provider.dart';
 import 'package:mpos/provider/theme_provider/theme_provider.dart';
+import 'package:mpos/provider/app_settings_provider.dart';
 import 'package:mpos/screens/overview/dashboard_screen.dart';
 import 'package:mpos/utils/app_back_scope.dart';
 import 'package:mpos/provider/language_provider.dart';
 import 'package:mpos/utils/app_localizations.dart';
+import 'package:mpos/utils/custom_snackbar.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../pos_management_screen/pos_management_screen.dart';
+import 'widgets/first_time_guide_dialog.dart';
 
 class MyHomePage extends StatefulWidget {
   const MyHomePage({super.key});
@@ -81,6 +86,39 @@ class _MyHomePageState extends State<MyHomePage> with TickerProviderStateMixin {
     Future.delayed(
       const Duration(seconds: 1),
       () => _borderRadiusAnimationController.forward(),
+    );
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _maybeShowFirstTimeGuide();
+    });
+  }
+
+  Future<void> _maybeShowFirstTimeGuide() async {
+    if (!mounted) return;
+    final auth = context.read<AuthProvider>();
+    final userKey = auth.currentUserPhone?.trim().isNotEmpty == true
+        ? auth.currentUserPhone!.trim()
+        : (auth.userId?.toString() ?? 'default');
+    final userName = auth.currentUserName?.trim().isNotEmpty == true
+        ? auth.currentUserName!.trim()
+        : 'Cashier';
+
+    final shouldShow = await FirstTimeGuideDialog.shouldShow(userKey);
+    if (!shouldShow || !mounted) return;
+
+    await Future<void>.delayed(const Duration(milliseconds: 350));
+    if (!mounted) return;
+
+    await FirstTimeGuideDialog.show(
+      context,
+      userName: userName,
+      userKey: userKey,
+      onOpenStoreSetup: () {
+        if (mounted) context.push('/store-management');
+      },
+      onOpenPos: () {
+        if (mounted) context.go('/pos_terminal');
+      },
     );
   }
 
@@ -222,6 +260,7 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final themeProvider = context.watch<ThemeProvider>();
     final languageProvider = context.watch<LanguageProvider>();
+    final settingsProvider = context.watch<AppSettingsProvider>();
     final locale = languageProvider.locale;
 
     return Scaffold(
@@ -237,6 +276,18 @@ class SettingsScreen extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           children: [
             _AppearanceSettingsCard(themeProvider: themeProvider),
+            _SettingsTile(
+              icon: settingsProvider.isSoundEnabled
+                  ? Icons.volume_up_rounded
+                  : Icons.volume_off_rounded,
+              title: context.tr('sound'),
+              subtitle: context.tr('sound_subtitle'),
+              trailing: Switch(
+                value: settingsProvider.isSoundEnabled,
+                onChanged: (val) => settingsProvider.setSoundEnabled(val),
+                activeColor: Theme.of(context).colorScheme.primary,
+              ),
+            ),
             _SettingsTile(
               icon: Icons.language_outlined,
               title: context.tr('language'),
@@ -259,12 +310,12 @@ class SettingsScreen extends StatelessWidget {
                 },
               ),
             ),
-            _SettingsTile(
-              icon: Icons.receipt_long,
-              title: context.tr('receipt_footer'),
-              subtitle: 'Thank you for shopping with NOVA POS',
-              trailing: const Icon(Icons.chevron_right),
-            ),
+            // _SettingsTile(
+            //   icon: Icons.receipt_long,
+            //   title: context.tr('receipt_footer'),
+            //   subtitle: 'Thank you for shopping with NOVA POS',
+            //   trailing: const Icon(Icons.chevron_right),
+            // ),
             _SettingsTile(
               icon: Icons.print_outlined,
               title: context.tr('printing_options'),
@@ -272,18 +323,18 @@ class SettingsScreen extends StatelessWidget {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => context.push('/printing-options'),
             ),
-            _SettingsTile(
-              icon: Icons.payments_outlined,
-              title: context.tr('payment_methods'),
-              subtitle: 'Cash, card, credit and wallet enabled',
-              trailing: const Icon(Icons.chevron_right),
-            ),
-            _SettingsTile(
-              icon: Icons.security_outlined,
-              title: context.tr('security'),
-              subtitle: context.tr('security_subtitle'),
-              trailing: const Icon(Icons.chevron_right),
-            ),
+            // _SettingsTile(
+            //   icon: Icons.payments_outlined,
+            //   title: context.tr('payment_methods'),
+            //   subtitle: 'Cash, card, credit and wallet enabled',
+            //   trailing: const Icon(Icons.chevron_right),
+            // ),
+            // _SettingsTile(
+            //   icon: Icons.security_outlined,
+            //   title: context.tr('security'),
+            //   subtitle: context.tr('security_subtitle'),
+            //   trailing: const Icon(Icons.chevron_right),
+            // ),
             _SettingsTile(
               icon: Icons.storefront,
               title: context.tr('store_management'),
@@ -301,10 +352,57 @@ class SettingsScreen extends StatelessWidget {
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
+  Future<void> _confirmLogout(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
+          children: [
+            const Icon(Icons.logout_rounded, color: Color(0xFFEF4444)),
+            const SizedBox(width: 10),
+            Text(
+              context.tr('logout'),
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+          ],
+        ),
+        content: const Text('Are you sure you want to log out?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(context.tr('close')),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFEF4444),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            child: Text(context.tr('logout')),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && context.mounted) {
+      await context.read<AuthProvider>().logout();
+      if (context.mounted) context.go('/login');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final authProvider = context.watch<AuthProvider>();
+    final rawName = authProvider.currentUserName?.trim();
     final userName =
-        context.watch<AuthProvider>().currentUserName ?? 'Super Admin';
+        (rawName != null && rawName.isNotEmpty) ? rawName : context.tr('cashier');
+    final roleLabel = authProvider.isSuperAdmin
+        ? context.tr('merchant_admin')
+        : context.tr('cashier');
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -313,10 +411,31 @@ class ProfileScreen extends StatelessWidget {
           context.tr('profile'),
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: TextButton.icon(
+              onPressed: () => _confirmLogout(context),
+              icon: const Icon(Icons.logout_rounded, size: 18),
+              label: Text(
+                context.tr('logout'),
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFFEF4444),
+                backgroundColor: const Color(0xFFEF4444).withValues(alpha: 0.1),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
           children: [
             Container(
               padding: const EdgeInsets.all(18),
@@ -349,7 +468,7 @@ class ProfileScreen extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          context.tr('merchant_admin'),
+                          roleLabel,
                           style: TextStyle(color: Theme.of(context).hintColor),
                         ),
                       ],
@@ -372,18 +491,346 @@ class ProfileScreen extends StatelessWidget {
               subtitle: context.tr('terminal_subtitle'),
               trailing: const Icon(Icons.verified, color: Color(0xFF23C16B)),
             ),
-            const SizedBox(height: 12),
-            ElevatedButton.icon(
-              onPressed: () async {
-                await context.read<AuthProvider>().logout();
-                if (context.mounted) context.go('/login');
+            _SettingsTile(
+              icon: Icons.menu_book_rounded,
+              title: 'Quick Start Guide',
+              subtitle: 'Replay the NovaPOS walkthrough anytime',
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () {
+                final userKey = authProvider.currentUserPhone?.trim().isNotEmpty == true
+                    ? authProvider.currentUserPhone!.trim()
+                    : (authProvider.userId?.toString() ?? 'default');
+                FirstTimeGuideDialog.show(
+                  context,
+                  userName: userName,
+                  userKey: userKey,
+                  onOpenStoreSetup: () {
+                    if (context.mounted) context.push('/store-management');
+                  },
+                  onOpenPos: () {
+                    if (context.mounted) context.go('/pos_terminal');
+                  },
+                );
               },
-              icon: const Icon(Icons.logout),
-              label: Text(context.tr('logout')),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFEF4444),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 14),
+            ),
+            const SizedBox(height: 14),
+            const _ContactUsSection(),
+            const SizedBox(height: 14),
+            const _FaqSection(),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ContactUsSection extends StatelessWidget {
+  const _ContactUsSection();
+
+  static const String _supportEmail = 'therath2426@gmail.com';
+  static const String _whatsappDisplay = '0787450360';
+  static const String _whatsappInternational = '94787450360';
+
+  Future<void> _launchEmail(BuildContext context) async {
+    final uri = Uri(
+      scheme: 'mailto',
+      path: _supportEmail,
+      queryParameters: {'subject': 'NovaPOS Support'},
+    );
+    try {
+      final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!launched && context.mounted) {
+        await Clipboard.setData(const ClipboardData(text: _supportEmail));
+        if (context.mounted) {
+          CustomSnackBar.success(context, 'Email copied: $_supportEmail');
+        }
+      }
+    } catch (_) {
+      await Clipboard.setData(const ClipboardData(text: _supportEmail));
+      if (context.mounted) {
+        CustomSnackBar.success(context, 'Email copied: $_supportEmail');
+      }
+    }
+  }
+
+  Future<void> _launchWhatsApp(BuildContext context) async {
+    final uri = Uri.parse('https://wa.me/$_whatsappInternational');
+    try {
+      final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!launched && context.mounted) {
+        await Clipboard.setData(const ClipboardData(text: _whatsappDisplay));
+        if (context.mounted) {
+          CustomSnackBar.success(context, 'WhatsApp number copied: $_whatsappDisplay');
+        }
+      }
+    } catch (_) {
+      await Clipboard.setData(const ClipboardData(text: _whatsappDisplay));
+      if (context.mounted) {
+        CustomSnackBar.success(context, 'WhatsApp number copied: $_whatsappDisplay');
+      }
+    }
+  }
+
+  Future<void> _copyText(BuildContext context, String label, String value) async {
+    await Clipboard.setData(ClipboardData(text: value));
+    if (context.mounted) {
+      CustomSnackBar.success(context, '$label copied');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: _settingsDecoration(context),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.support_agent_rounded, size: 18, color: colors.primary),
+              const SizedBox(width: 8),
+              Text(
+                'Contact Us',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w900,
+                  color: colors.onSurface,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Need help with NovaPOS? Reach out to our support team.',
+            style: TextStyle(
+              fontSize: 12,
+              color: theme.hintColor,
+            ),
+          ),
+          const SizedBox(height: 12),
+          _ContactRow(
+            icon: Icons.email_outlined,
+            accentColor: const Color(0xFF2F80ED),
+            title: 'Email Support',
+            value: _supportEmail,
+            onTap: () => _launchEmail(context),
+            onCopy: () => _copyText(context, 'Email', _supportEmail),
+          ),
+          const SizedBox(height: 8),
+          _ContactRow(
+            icon: Icons.chat_rounded,
+            accentColor: const Color(0xFF25D366),
+            title: 'WhatsApp',
+            value: _whatsappDisplay,
+            onTap: () => _launchWhatsApp(context),
+            onCopy: () => _copyText(context, 'WhatsApp number', _whatsappDisplay),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ContactRow extends StatelessWidget {
+  final IconData icon;
+  final Color accentColor;
+  final String title;
+  final String value;
+  final VoidCallback onTap;
+  final VoidCallback onCopy;
+
+  const _ContactRow({
+    required this.icon,
+    required this.accentColor,
+    required this.title,
+    required this.value,
+    required this.onTap,
+    required this.onCopy,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Material(
+      color: colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: BorderSide(color: theme.dividerColor.withValues(alpha: 0.7)),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, color: accentColor, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: theme.hintColor,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      value,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: colors.onSurface,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Copy',
+                onPressed: onCopy,
+                icon: Icon(
+                  Icons.copy_rounded,
+                  size: 18,
+                  color: colors.onSurface.withValues(alpha: 0.55),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FaqSection extends StatelessWidget {
+  const _FaqSection();
+
+  static const List<({String q, String a})> _faqs = [
+    (
+      q: 'Does NovaPOS work without an internet connection?',
+      a: 'Yes. NovaPOS runs 100% offline using your local device database for billing, products, stock, customers, and reports. Internet is only required once when registering a new cashier account.',
+    ),
+    (
+      q: 'How do I sell weighted items with decimal quantities?',
+      a: 'When adding or editing a product in Management → Products, set "Weighted item" to Yes. Selecting that item in the POS Terminal opens a weight keypad where you can enter decimal quantities like 0.25 or 1.500.',
+    ),
+    (
+      q: 'How do Credit sales and customer balances work?',
+      a: 'On the payment screen, choose Credit, pick an active customer (or create one with a credit limit), and enter any amount paid now. The remaining balance is automatically added to the customer and logged in the Credit Ledger.',
+    ),
+    (
+      q: 'How do I connect a Bluetooth or USB thermal printer?',
+      a: 'Go to Settings → Printing Options, pick Receipt or Label Printer, select Bluetooth or USB, tap Refresh to discover nearby devices, and tap your printer to connect.',
+    ),
+    (
+      q: 'How can I export Sales or Inventory reports?',
+      a: 'Open Management → Reports, select the report and date range (Daily, Weekly, Monthly, Yearly, or Custom), then tap the Excel or PDF icon on the report header.',
+    ),
+    (
+      q: 'How do I customize my store logo and receipt footer?',
+      a: 'Open Store Management from Profile or Settings to upload your store logo and update your business name, address, phone, currency, and receipt footer message.',
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Material(
+      color: theme.cardColor,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: BorderSide(color: theme.dividerColor),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.help_outline_rounded, size: 18, color: colors.primary),
+                const SizedBox(width: 8),
+                Text(
+                  'FAQ',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
+                    color: colors.onSurface,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  'Frequently Asked Questions',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: theme.hintColor,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Theme(
+              data: theme.copyWith(dividerColor: Colors.transparent),
+              child: Column(
+                children: _faqs.asMap().entries.map((entry) {
+                  final idx = entry.key;
+                  final faq = entry.value;
+                  return Column(
+                    children: [
+                      ExpansionTile(
+                        tilePadding: const EdgeInsets.symmetric(horizontal: 2),
+                        childrenPadding: const EdgeInsets.fromLTRB(2, 0, 2, 12),
+                        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                        title: Text(
+                          faq.q,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: colors.onSurface,
+                          ),
+                        ),
+                        children: [
+                          Text(
+                            faq.a,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              height: 1.45,
+                              color: colors.onSurface.withValues(alpha: 0.72),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (idx < _faqs.length - 1)
+                        Divider(
+                          height: 1,
+                          color: theme.dividerColor.withValues(alpha: 0.5),
+                        ),
+                    ],
+                  );
+                }).toList(),
               ),
             ),
           ],

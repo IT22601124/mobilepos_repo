@@ -2,6 +2,8 @@ import 'package:mpos/utils/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mpos/database/database_helper.dart';
+import 'package:mpos/provider/sync_provider.dart';
+import 'package:provider/provider.dart';
 
 class DashBaordScrren extends StatefulWidget {
   const DashBaordScrren({super.key});
@@ -12,8 +14,8 @@ class DashBaordScrren extends StatefulWidget {
 
 class _DashBaordScrrenState extends State<DashBaordScrren> {
   late _DashboardData _dashboard;
-  bool _isLoading = true;
   String? _error;
+  int _lastSalesVersion = -1;
 
   @override
   void initState() {
@@ -22,51 +24,34 @@ class _DashBaordScrrenState extends State<DashBaordScrren> {
     _loadDashboard();
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final salesVersion = context.watch<SyncProvider>().salesVersion;
+    if (_lastSalesVersion != -1 && _lastSalesVersion != salesVersion) {
+      _loadDashboard();
+    }
+    _lastSalesVersion = salesVersion;
+  }
+
   Future<void> _loadDashboard() async {
     setState(() {
-      _isLoading = true;
       _error = null;
     });
 
     try {
-      final db = DatabaseHelper();
-      final sales = await db.getSales();
-      final products = await db.getProducts();
-      final storeProfile = await db.getStoreProfile();
-
-      double totalRevenue = 0.0;
-      int totalItemsSold = 0;
-
-      for (var sale in sales) {
-        totalRevenue += (sale['total'] as num?)?.toDouble() ?? 0.0;
-      }
-
-      final metrics = _DashboardMetrics(
-        netSales: totalRevenue,
-        collected: totalRevenue,
-        creditDue: 0,
-        itemsSold: totalItemsSold.toDouble(),
-        todayTarget: 100000,
-        targetProgress: (totalRevenue / 100000) * 100,
-      );
+      final summary = await DatabaseHelper().getDashboardSummary();
+      final parsed = _DashboardData.fromJson(summary);
 
       if (mounted) {
         setState(() {
-          _dashboard = _DashboardData(
-            storeName: storeProfile['name']?.toString() ?? storeProfile['store_name']?.toString() ?? 'Mobile POS',
-            metrics: metrics,
-            chart: const [],
-            cashiers: const [],
-            recentSales: sales.take(5).map((s) => _RecentSale.fromJson(s)).toList(),
-          );
+          _dashboard = parsed;
         });
       }
     } catch (error) {
       if (mounted) {
-        setState(() => _error = 'Loaded local offline metrics.');
+        setState(() => _error = 'Failed to load local dashboard metrics.');
       }
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -78,30 +63,6 @@ class _DashBaordScrrenState extends State<DashBaordScrren> {
 
     return Scaffold(
       backgroundColor: colorScheme.surface,
-      appBar: AppBar(
-        backgroundColor: colorScheme.surface,
-        elevation: 0,
-        title: Text(
-          dashboard.storeName,
-          style: TextStyle(
-            color: colorScheme.onSurface,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        actions: [
-          IconButton(
-            onPressed: _loadDashboard,
-            icon: _isLoading
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.refresh),
-            color: colorScheme.onSurface,
-          ),
-        ],
-      ),
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _loadDashboard,
@@ -243,6 +204,7 @@ class _DashboardMetrics {
   final double collected;
   final double creditDue;
   final double itemsSold;
+  final double todaySales;
   final double todayTarget;
   final double targetProgress;
 
@@ -251,12 +213,14 @@ class _DashboardMetrics {
     required this.collected,
     required this.creditDue,
     required this.itemsSold,
+    this.todaySales = 0,
     required this.todayTarget,
     required this.targetProgress,
   });
 
   factory _DashboardMetrics.fromJson(Map<String, dynamic> json) {
     final netSales = _num(json['net_sales'] ?? json['total_sales']);
+    final todaySales = _num(json['today_sales'] ?? netSales);
     final todayTarget = _num(json['today_target']);
     final progress = _num(json['target_progress']);
     return _DashboardMetrics(
@@ -264,11 +228,12 @@ class _DashboardMetrics {
       collected: _num(json['collected'] ?? json['paid_amount']),
       creditDue: _num(json['credit_due'] ?? json['credit_amount']),
       itemsSold: _num(json['items_sold'] ?? json['total_items']),
+      todaySales: todaySales,
       todayTarget: todayTarget,
       targetProgress: progress > 0
           ? progress
           : todayTarget > 0
-              ? (netSales / todayTarget) * 100
+              ? (todaySales / todayTarget) * 100
               : 0,
     );
   }
@@ -332,7 +297,10 @@ class _RecentSale {
 
   factory _RecentSale.fromJson(Map<String, dynamic> json) {
     return _RecentSale(
-      saleNo: _text(json['sale_no'] ?? json['invoice_no'], fallback: 'POS'),
+      saleNo: _text(
+        json['invoice_number'] ?? json['sale_no'] ?? json['invoice_no'],
+        fallback: 'POS',
+      ),
       customer: _text(
         json['customer_name'] ??
             json['customer'] ??
@@ -390,8 +358,8 @@ class _HeaderCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final progress = (metrics.targetProgress / 100).clamp(0.0, 1.0).toDouble();
     final targetLabel = metrics.todayTarget > 0
-        ? '${_money(metrics.netSales)} / ${_money(metrics.todayTarget)}'
-        : '${_money(metrics.netSales)} ${context.tr('today_sales')}';
+        ? '${_money(metrics.todaySales)} / ${_money(metrics.todayTarget)}'
+        : '${_money(metrics.todaySales)} ${context.tr('today_sales')}';
 
     return Container(
       padding: const EdgeInsets.all(18),

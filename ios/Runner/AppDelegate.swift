@@ -1,3 +1,4 @@
+import AudioToolbox
 import Flutter
 import UIKit
 
@@ -8,6 +9,20 @@ import UIKit
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
     GeneratedPluginRegistrant.register(with: self)
+    if let controller = window?.rootViewController as? FlutterViewController {
+      let beepChannel = FlutterMethodChannel(
+        name: "com.mobilepos.mpos/beep",
+        binaryMessenger: controller.binaryMessenger
+      )
+      beepChannel.setMethodCallHandler { call, result in
+        if call.method == "beep" {
+          AudioServicesPlaySystemSound(1057)
+          result(nil)
+        } else {
+          result(FlutterMethodNotImplemented)
+        }
+      }
+    }
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 }

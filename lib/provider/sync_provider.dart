@@ -13,6 +13,9 @@ class SyncProvider extends ChangeNotifier {
   int _pendingCount = 0;
   int get pendingCount => _pendingCount;
 
+  int _salesVersion = 0;
+  int get salesVersion => _salesVersion;
+
   SyncProvider() {
     _updatePendingCount();
   }
@@ -44,6 +47,7 @@ class SyncProvider extends ChangeNotifier {
   Future<void> processSale(Map<String, dynamic> payload, bool isOnline) async {
     // Always save locally to SQLite
     await _db.insertSale(payload);
+    _salesVersion++;
     await _updatePendingCount();
   }
 

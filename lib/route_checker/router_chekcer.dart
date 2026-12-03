@@ -88,7 +88,7 @@ final GoRouter router = GoRouter(
             .join(', ');
 
         return PosPaymentSuccessScreen(
-          saleNo: data['saleNo']?.toString() ?? 'POS-DEMO',
+          saleNo: data['saleNo']?.toString() ?? 'POS-0001',
           paymentMethod: data['paymentMethod']?.toString() ?? 'Cash',
           subtotal: (data['subtotal'] as num?)?.toDouble() ?? 0,
           discount: (data['discount'] as num?)?.toDouble() ?? 0,
@@ -118,6 +118,9 @@ final GoRouter router = GoRouter(
 );
 
 String _logoUrl(Map<String, dynamic> profile) {
+  final logoPath = profile['logo_path']?.toString() ?? '';
+  if (logoPath.isNotEmpty) return logoPath;
+
   final logoUrl = profile['logo_url']?.toString() ?? '';
   final logo = profile['logo']?.toString() ?? '';
 

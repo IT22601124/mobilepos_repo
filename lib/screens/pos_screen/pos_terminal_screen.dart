@@ -1,7 +1,9 @@
+import 'dart:convert';
 import 'package:mpos/utils/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mpos/database/database_helper.dart';
+import 'package:mpos/provider/auth_provider/auth_provider.dart';
 import 'package:mpos/provider/connectivity_provider.dart';
 import 'package:mpos/provider/sync_provider.dart';
 import 'package:provider/provider.dart';
@@ -71,18 +73,60 @@ class _PosTerminalScreenState extends State<PosTerminalScreen> {
     return subtotal - discountAmount + tax;
   }
 
+  bool _isWeighted(dynamic value) {
+    if (value is bool) return value;
+    if (value is num) return value != 0;
+    final lower = value?.toString().trim().toLowerCase() ?? '';
+    return lower == 'true' || lower == '1' || lower == 'yes';
+  }
+
+  Map<String, dynamic> _normalizeLocalProduct(Map<String, dynamic> item) {
+    final isWeighted = _isWeighted(item['is_weighted']);
+    final id = item['id'];
+    return {
+      ...item,
+      'id': id,
+      'name': item['name']?.toString() ?? 'Unnamed',
+      'sku': (item['sku'] ??
+              item['product_code'] ??
+              item['barcode'] ??
+              id ??
+              '')
+          .toString(),
+      'barcode': item['barcode']?.toString(),
+      'product_code': item['product_code']?.toString(),
+      'price': _toDouble(item['selling_price'] ?? item['price']),
+      'stock': _toDouble(item['stock_quantity'] ?? item['stock']),
+      'category': item['category']?.toString().isNotEmpty == true
+          ? item['category'].toString()
+          : 'General',
+      'unit_name': item['unit_name']?.toString().isNotEmpty == true
+          ? item['unit_name'].toString()
+          : (isWeighted ? 'kg' : 'Pcs'),
+      'is_weighted': isWeighted,
+      'tax_rate': _toDouble(item['tax_rate']),
+      'discount_rate': _toDouble(item['discount_rate']),
+    };
+  }
+
   Future<void> addToCart(Map<String, dynamic> product) async {
-    final isWeighted = product['is_weighted'] == true;
-    final index = cart.indexWhere((item) => item['sku'] == product['sku']);
-    final stock = _toDouble(product['stock']);
+    final isWeighted = _isWeighted(product['is_weighted']);
+    final productId = product['id']?.toString();
+    final index = cart.indexWhere((item) {
+      if (productId != null && productId.isNotEmpty) {
+        return item['id']?.toString() == productId;
+      }
+      return item['sku'] == product['sku'];
+    });
+    final stock = _toDouble(product['stock'] ?? product['stock_quantity']);
     final currentQty = index >= 0 ? _toDouble(cart[index]['qty']) : 0.0;
 
     if (isWeighted) {
       final double? weight = await showDialog<double>(
         context: context,
         builder: (context) => WeightInputDialog(
-          productName: product['name'],
-          unitName: product['unit_name'] ?? 'kg',
+          productName: product['name']?.toString() ?? 'Item',
+          unitName: product['unit_name']?.toString() ?? 'kg',
           currentWeight: currentQty,
           stockAvailable: stock,
         ),
@@ -92,8 +136,9 @@ class _PosTerminalScreenState extends State<PosTerminalScreen> {
         setState(() {
           if (index >= 0) {
             cart[index]['qty'] = weight;
+            cart[index]['is_weighted'] = true;
           } else {
-            cart.add({...product, 'qty': weight});
+            cart.add({...product, 'is_weighted': true, 'qty': weight});
           }
         });
       }
@@ -109,7 +154,7 @@ class _PosTerminalScreenState extends State<PosTerminalScreen> {
       if (index >= 0) {
         cart[index]['qty'] += 1.0;
       } else {
-        cart.add({...product, 'qty': 1.0});
+        cart.add({...product, 'is_weighted': false, 'qty': 1.0});
       }
     });
   }
@@ -117,7 +162,12 @@ class _PosTerminalScreenState extends State<PosTerminalScreen> {
   void updateQty(int index, dynamic qtyInput) {
     final double qty = _toDouble(qtyInput);
     final item = cart[index];
-    final isWeighted = item['is_weighted'] == true;
+    final isWeighted = _isWeighted(item['is_weighted']);
+
+    if (isWeighted && qty > 0) {
+      addToCart(item);
+      return;
+    }
 
     if (qty > 0) {
       final stock = _toDouble(item['stock']);
@@ -125,14 +175,6 @@ class _PosTerminalScreenState extends State<PosTerminalScreen> {
         CustomSnackBar.warning(context, 'Only $stock items available in stock.');
         return;
       }
-    }
-
-    if (isWeighted && qty > 0) {
-      // For weighted items, clicking +/- should ideally show the dialog again
-      // or we can just increment/decrement by a small amount like 0.1?
-      // Let's show the dialog for precision.
-      addToCart(item);
-      return;
     }
 
     setState(() {
@@ -226,8 +268,7 @@ class _PosTerminalScreenState extends State<PosTerminalScreen> {
       final fetchedTaxRate = _toDouble(settingsData['default_tax_percent']);
 
       final loadedProducts = productRows.map((item) {
-        // If from local DB, it's already formatted
-        if (data['source'] == 'local') return item;
+        if (data['source'] == 'local') return _normalizeLocalProduct(item);
         return _productFromApi(item);
       }).toList();
 
@@ -242,10 +283,6 @@ class _PosTerminalScreenState extends State<PosTerminalScreen> {
         taxRate = fetchedTaxRate;
         categories = ['All', ...loadedCategories];
         if (!categories.contains(selectedCategory)) selectedCategory = 'All';
-
-        if (data['source'] == 'local' && isOnline) {
-          error = 'Loading from local cache due to API error.';
-        }
       });
 
       // If we are back online, trigger a queue sync
@@ -264,6 +301,9 @@ class _PosTerminalScreenState extends State<PosTerminalScreen> {
   }
 
   String _logoUrl(Map<String, dynamic> profile) {
+    final logoPath = profile['logo_path']?.toString() ?? '';
+    if (logoPath.isNotEmpty) return logoPath;
+
     final logoUrl = profile['logo_url']?.toString() ?? '';
     final logo = profile['logo']?.toString() ?? '';
 
@@ -391,9 +431,16 @@ class _PosTerminalScreenState extends State<PosTerminalScreen> {
   }
 
   Map<String, dynamic> _salePayload(String status) {
+    final cashierName =
+        context.read<AuthProvider>().currentUserName ?? 'Cashier';
     return {
+      'invoice_number': 'HOLD-${DateTime.now().millisecondsSinceEpoch}',
+      'cashier_name': cashierName,
+      'customer_name': 'Walk-in customer',
       'subtotal': subtotal,
+      'discount': discountAmount,
       'discount_total': discountAmount,
+      'tax': tax,
       'tax_total': tax,
       'tax_rate': taxRate,
       'grand_total': total,
@@ -421,12 +468,20 @@ class _PosTerminalScreenState extends State<PosTerminalScreen> {
         : tax * (gross / subtotal);
 
     return {
+      'id': item['id'],
       'product_id': item['id'],
+      'name': item['name']?.toString() ?? 'Item',
+      'sku': item['sku']?.toString(),
+      'barcode': item['barcode']?.toString(),
+      'unit_name': item['unit_name']?.toString() ?? 'Pcs',
+      'is_weighted': _isWeighted(item['is_weighted']),
       'qty': qty,
       'quantity': qty,
+      'price': unitPrice,
       'unit_price': unitPrice,
       'discount': itemDiscount,
       'tax': itemTax,
+      'tax_rate': taxRate,
       'line_total': taxable + itemTax,
     };
   }
@@ -458,8 +513,18 @@ class _PosTerminalScreenState extends State<PosTerminalScreen> {
     return 'Held order removed';
   }
 
-  void _resumeHeldOrder(Map<String, dynamic> sale) {
-    final items = (sale['items'] as List?) ?? const [];
+  Future<void> _resumeHeldOrder(Map<String, dynamic> sale) async {
+    final rawItems = sale['items'];
+    List items = const [];
+    if (rawItems is List) {
+      items = rawItems;
+    } else if (rawItems is String && rawItems.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawItems);
+        if (decoded is List) items = decoded;
+      } catch (_) {}
+    }
+
     final restoredCart = items
         .whereType<Map>()
         .map((item) => _cartItemFromHeldSale(Map<String, dynamic>.from(item)))
@@ -473,17 +538,26 @@ class _PosTerminalScreenState extends State<PosTerminalScreen> {
       return;
     }
 
+    if (sale['id'] != null) {
+      await _deleteHeldOrder(sale['id']);
+    }
+
+    if (!mounted) return;
     setState(() {
       cart
         ..clear()
         ..addAll(restoredCart);
-      discount = _toDouble(sale['discount_total']);
+      discount = _toDouble(sale['discount'] ?? sale['discount_total']);
       paymentMethod = 'Cash';
     });
 
     Navigator.pop(context);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Resumed ${sale['sale_no'] ?? 'held order'}')),
+      SnackBar(
+        content: Text(
+          'Resumed ${sale['invoice_number'] ?? sale['sale_no'] ?? 'held order'}',
+        ),
+      ),
     );
   }
 
@@ -501,7 +575,12 @@ class _PosTerminalScreenState extends State<PosTerminalScreen> {
     final source = existingProduct ?? _productFromHeldItem(item, productMap);
     if (source == null) return null;
 
-    return {...source, 'qty': _toDouble(item['qty']).toInt().clamp(1, 999999)};
+    final isWeighted = _isWeighted(source['is_weighted'] ?? item['is_weighted']);
+    final rawQty = _toDouble(item['qty'] ?? item['quantity']);
+    final restoredQty = isWeighted
+        ? (rawQty > 0 ? rawQty : 1.0)
+        : rawQty.toInt().clamp(1, 999999).toDouble();
+    return {...source, 'is_weighted': isWeighted, 'qty': restoredQty};
   }
 
   Map<String, dynamic>? _productFromHeldItem(
@@ -514,21 +593,23 @@ class _PosTerminalScreenState extends State<PosTerminalScreen> {
     final category = product?['category'];
     return {
       'id': productId,
-      'name': product?['name']?.toString() ?? 'Product $productId',
+      'name': item['name']?.toString() ?? product?['name']?.toString() ?? 'Product $productId',
       'sku':
-          (product?['product_code'] ??
+          (item['sku'] ??
+                  product?['product_code'] ??
                   product?['sku'] ??
                   product?['barcode'] ??
                   productId)
               .toString(),
-      'barcode': product?['barcode']?.toString(),
+      'barcode': item['barcode']?.toString() ?? product?['barcode']?.toString(),
       'product_code': product?['product_code']?.toString(),
-      'price': _toDouble(item['unit_price'] ?? product?['selling_price']),
+      'unit_name': item['unit_name']?.toString() ?? product?['unit_name']?.toString() ?? 'Pcs',
+      'price': _toDouble(item['price'] ?? item['unit_price'] ?? product?['selling_price']),
       'stock': _toDouble(product?['stock_quantity']).toInt(),
       'category': category is Map
           ? category['name']?.toString() ?? 'Uncategorized'
           : 'Uncategorized',
-      'tax_rate': _toDouble(product?['tax_rate']),
+      'tax_rate': _toDouble(item['tax_rate'] ?? product?['tax_rate']),
       'discount_rate': _toDouble(product?['discount_rate']),
     };
   }

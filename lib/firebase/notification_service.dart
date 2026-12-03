@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 class NotificationService {
@@ -79,16 +81,39 @@ class NotificationService {
       handleNotificationNavigation(initialMessage.data);
     }
 
-    // Get and print the FCM token for testing.
-    final token = await FirebaseMessaging.instance.getToken();
-    print('FCM Token: $token');
-
     // Listen when Firebase refreshes the device token.
     FirebaseMessaging.instance.onTokenRefresh.listen((token) {
       print('New FCM token: $token');
 
       // Send the new token to your backend here.
     });
+
+    // Fetch FCM token asynchronously so APNS unavailability (e.g. iOS Simulator)
+    // never crashes or blocks app startup.
+    unawaited(_fetchFcmToken());
+  }
+
+  static Future<void> _fetchFcmToken() async {
+    try {
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+        String? apnsToken = await FirebaseMessaging.instance.getAPNSToken();
+        if (apnsToken == null) {
+          await Future<void>.delayed(const Duration(seconds: 2));
+          apnsToken = await FirebaseMessaging.instance.getAPNSToken();
+        }
+        if (apnsToken == null) {
+          debugPrint(
+            'APNS token not set yet (expected on iOS Simulator); skipping initial FCM token fetch.',
+          );
+          return;
+        }
+      }
+
+      final token = await FirebaseMessaging.instance.getToken();
+      debugPrint('FCM Token: $token');
+    } catch (e) {
+      debugPrint('Error fetching FCM token: $e');
+    }
   }
 
   static Future<void> showForegroundNotification(

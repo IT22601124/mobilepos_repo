@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:provider/provider.dart';
+import 'package:mpos/provider/app_settings_provider.dart';
 
 class BarcodeScannerView extends StatefulWidget {
   const BarcodeScannerView({super.key});
@@ -9,8 +12,17 @@ class BarcodeScannerView extends StatefulWidget {
 }
 
 class _BarcodeScannerViewState extends State<BarcodeScannerView> {
+  static const _beepChannel = MethodChannel('com.mobilepos.mpos/beep');
   final MobileScannerController _controller = MobileScannerController();
   bool _isScanned = false;
+
+  Future<void> _playBeep() async {
+    try {
+      await _beepChannel.invokeMethod<void>('beep');
+    } catch (_) {
+      await SystemSound.play(SystemSoundType.click);
+    }
+  }
 
   @override
   void dispose() {
@@ -99,6 +111,9 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView> {
               if (barcodes.isNotEmpty) {
                 final String? code = barcodes.first.rawValue;
                 if (code != null) {
+                  if (mounted && context.read<AppSettingsProvider>().isSoundEnabled) {
+                    _playBeep();
+                  }
                   setState(() => _isScanned = true);
                   await _controller.stop();
                   if (mounted) {

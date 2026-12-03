@@ -108,7 +108,8 @@ class _PosPaymentSuccessScreenState extends State<PosPaymentSuccessScreen> {
 
   Future<void> printReceipt(BuildContext context) async {
     final printingProvider = context.read<PrintingProvider>();
-    final logoBytes = printingProvider.logoBytes;
+    final logoBytes =
+        printingProvider.logoBytes ?? await _fetchLogoBytes(widget.logoUrl);
 
     if (printingProvider.isConnected) {
       await _printToThermalPrinter(printingProvider, logoBytes);

@@ -45,5 +45,19 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>NovaPOS uses the camera to scan product barcodes during checkout and product entry.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>NovaPOS accesses your photo library so you can choose a store logo for receipts.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>NovaPOS uses Bluetooth to discover and print receipts on thermal printers.</string>
+	<key>NSBluetoothPeripheralUsageDescription</key>
+	<string>NovaPOS uses Bluetooth to connect to thermal receipt and label printers.</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>mailto</string>
+		<string>whatsapp</string>
+		<string>https</string>
+	</array>
 </dict>
 </plist>

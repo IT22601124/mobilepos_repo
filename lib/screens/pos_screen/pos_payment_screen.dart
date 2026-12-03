@@ -1,6 +1,8 @@
 import 'package:mpos/utils/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mpos/provider/auth_provider/auth_provider.dart';
+import 'package:mpos/resources/api_routes.dart';
 import 'package:mpos/utils/custom_snackbar.dart';
 import 'package:mpos/provider/connectivity_provider.dart';
 import 'package:mpos/provider/sync_provider.dart';
@@ -142,6 +144,20 @@ class _PosPaymentScreenState extends State<PosPaymentScreen> {
     try {
       final localCustomers = await DatabaseHelper().getCustomers();
       if (localCustomers.isNotEmpty) {
+        final normalized = localCustomers
+            .where((row) =>
+                (row['name']?.toString().toLowerCase() ?? '') != 'walk-in customer')
+            .map((row) => {
+                  ...row,
+                  'id': row['id'],
+                  'name': row['name']?.toString() ?? 'Customer',
+                  'phone': row['phone']?.toString() ?? '-',
+                  'creditLimit': _toDouble(row['credit_limit'] ?? row['creditLimit']),
+                  'balance': _toDouble(row['balance']),
+                  'status': _asBool(row['status'], fallback: true),
+                })
+            .toList();
+
         setState(() {
           creditCustomers
             ..clear()
@@ -153,13 +169,13 @@ class _PosPaymentScreenState extends State<PosPaymentScreen> {
               'balance': 0.0,
               'status': false,
             })
-            ..addAll(localCustomers);
+            ..addAll(normalized);
           if (!creditCustomers.any(
             (item) => item['name'] == selectedCustomer,
           )) {
             selectedCustomer = 'Walk-in customer';
           }
-          if (paymentMethod == 'Credit' ||
+          if (paymentMethod == 'Credit' &&
               selectedCustomer == 'Walk-in customer') {
             selectedCustomer =
                 _firstEligibleCreditCustomer() ?? selectedCustomer;
@@ -176,16 +192,14 @@ class _PosPaymentScreenState extends State<PosPaymentScreen> {
   Future<void> _handleCreateCustomer(Map<String, dynamic> data) async {
     try {
       setState(() => isLoadingCustomers = true);
-      final id = DateTime.now().millisecondsSinceEpoch;
       final customerMap = {
-        'id': id,
         'name': data['name'] ?? 'New Customer',
         'phone': data['phone'] ?? '',
         'credit_limit': _toDouble(data['credit_limit'] ?? 5000),
         'balance': 0.0,
         'status': 1,
       };
-      await DatabaseHelper().saveCustomers([customerMap]);
+      await DatabaseHelper().insertEndpoint(ApiRoutes.customers, customerMap);
       if (mounted) {
         CustomSnackBar.success(context, 'Customer created locally');
         await _loadCustomers();
@@ -276,12 +290,17 @@ class _PosPaymentScreenState extends State<PosPaymentScreen> {
     try {
       final isOnline = context.read<ConnectivityProvider>().isOnline;
       final syncProvider = context.read<SyncProvider>();
-      
-      final payload = _salePayload();
-      
+      final cashierName =
+          context.read<AuthProvider>().currentUserName ?? 'Cashier';
+      final saleNo = 'POS-${DateTime.now().millisecondsSinceEpoch}';
+
+      final payload = _salePayload(
+        saleNo: saleNo,
+        cashierName: cashierName,
+      );
+
       await syncProvider.processSale(payload, isOnline);
 
-      final saleNo = 'POS-${DateTime.now().millisecondsSinceEpoch}';
       final storeProfile = await DatabaseHelper().getStoreProfile();
 
       if (!mounted) return;
@@ -313,7 +332,10 @@ class _PosPaymentScreenState extends State<PosPaymentScreen> {
     }
   }
 
-  Map<String, dynamic> _salePayload() {
+  Map<String, dynamic> _salePayload({
+    required String saleNo,
+    required String cashierName,
+  }) {
     final backendMethod = _backendPaymentMethod(paymentMethod);
     final items = widget.cart.map(_saleItemPayload).toList();
     final payments = <Map<String, dynamic>>[];
@@ -331,14 +353,22 @@ class _PosPaymentScreenState extends State<PosPaymentScreen> {
     }
 
     return {
+      'invoice_number': saleNo,
+      'sale_no': saleNo,
+      'cashier_name': cashierName,
       'customer_id': paymentMethod == 'Credit' ? customer['id'] : null,
+      'customer_name':
+          paymentMethod == 'Credit' ? selectedCustomer : 'Walk-in customer',
       'payment_method': backendMethod,
       'subtotal': widget.subtotal,
+      'discount': widget.discount,
       'discount_total': widget.discount,
+      'tax': widget.tax,
       'tax_total': widget.tax,
       'tax_rate': widget.taxRate,
+      'total': widget.total,
       'grand_total': widget.total,
-      'paid_amount': amountPaid,
+      'paid_amount': paymentMethod == 'Credit' ? amountPaid : widget.total,
       'balance_amount': paymentMethod == 'Credit' ? creditAmount : 0,
       'credit_amount': paymentMethod == 'Credit' ? creditAmount : 0,
       'due_days': paymentMethod == 'Credit' ? dueDays : null,
@@ -363,9 +393,14 @@ class _PosPaymentScreenState extends State<PosPaymentScreen> {
         : widget.tax * (gross / widget.subtotal);
 
     return {
+      'id': item['id'],
       'product_id': item['id'],
+      'name': item['name']?.toString() ?? 'Item',
+      'product_name': item['name']?.toString() ?? 'Item',
+      'unit_name': item['unit_name']?.toString() ?? 'Pcs',
       'qty': qty,
       'quantity': qty,
+      'price': unitPrice,
       'unit_price': unitPrice,
       'discount': itemDiscount,
       'tax': itemTax,

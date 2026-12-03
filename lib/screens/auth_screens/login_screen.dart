@@ -104,19 +104,43 @@ class _NovaLoginScreenState extends State<NovaLoginScreen> {
                     ),
                   ),
 
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
                   Center(
-                    child: Text(
-                      'Demo: 0777123456 / 123456',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: color.primary,
-                        fontWeight: FontWeight.w700,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: color.primary.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: color.primary.withValues(alpha: 0.3),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.badge_outlined,
+                            size: 14,
+                            color: color.primary,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            context.tr('cashier_login_only'),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: color.primary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
 
-                  const SizedBox(height: 36),
+                  const SizedBox(height: 32),
 
                   // ================= PHONE =================
                   Text(
@@ -233,36 +257,36 @@ class _NovaLoginScreenState extends State<NovaLoginScreen> {
                   const SizedBox(height: 14),
 
                   // ================= REMEMBER + FORGOT =================
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          Checkbox(
-                            value: _rememberMe,
-                            onChanged: (v) {
-                              setState(() => _rememberMe = v ?? false);
-                            },
-                            activeColor: color.primary,
-                          ),
-                          Text(
-                            context.tr('remember_me'),
-                            style: TextStyle(color: color.onSurface),
-                          ),
-                        ],
-                      ),
+                  // Row(
+                  //   mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  //   children: [
+                  //     Row(
+                  //       children: [
+                  //         Checkbox(
+                  //           value: _rememberMe,
+                  //           onChanged: (v) {
+                  //             setState(() => _rememberMe = v ?? false);
+                  //           },
+                  //           activeColor: color.primary,
+                  //         ),
+                  //         Text(
+                  //           context.tr('remember_me'),
+                  //           style: TextStyle(color: color.onSurface),
+                  //         ),
+                  //       ],
+                  //     ),
+                  //
+                  //     TextButton(
+                  //       onPressed: () {},
+                  //       child: Text(
+                  //         context.tr('forgot_password'),
+                  //         style: TextStyle(color: color.primary),
+                  //       ),
+                  //     ),
+                  //   ],
+                  // ),
 
-                      TextButton(
-                        onPressed: () {},
-                        child: Text(
-                          context.tr('forgot_password'),
-                          style: TextStyle(color: color.primary),
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 36),
 
                   Consumer<AuthProvider>(
                     builder: (context, provider, child) {
@@ -286,7 +310,13 @@ class _NovaLoginScreenState extends State<NovaLoginScreen> {
                       ),
                       TextButton(
                         onPressed: () => context.go('/register'),
-                        child: Text(context.tr('sign_up')),
+                        child: Text(
+                          context.tr('sign_up'),
+                          style: TextStyle(
+                            color: color.primary,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ),
                     ],
                   ),
