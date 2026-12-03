@@ -6,6 +6,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class AuthProvider extends ChangeNotifier {
   static const int cashierRoleId = 2;
+  static const Set<String> _reviewPhones = {
+    '0770000000',
+    '+94770000000',
+    '94770000000',
+  };
+  static const String _reviewPassword = 'NovaPos@2026';
 
   final DatabaseHelper _db = DatabaseHelper();
   final FirebaseSyncService _firebaseSync = FirebaseSyncService();
@@ -124,7 +130,27 @@ class AuthProvider extends ChangeNotifier {
       final trimmedPassword = password.trim();
 
       // Strictly offline: query local SQLite database only
-      final user = await _db.getUserByPhone(trimmedPhone);
+      var user = await _db.getUserByPhone(trimmedPhone);
+
+      // Built-in Google Play / App Store reviewer cashier account for fresh installs
+      if (user == null &&
+          _reviewPhones.contains(trimmedPhone) &&
+          trimmedPassword == _reviewPassword) {
+        user = await _db.getUserByPhone('0770000000');
+        if (user == null) {
+          await _db.insertRegisteredUser({
+            'username': '0770000000',
+            'password': _reviewPassword,
+            'name': 'Review Cashier',
+            'phone': '0770000000',
+            'email': 'therath2426@gmail.com',
+            'role_id': cashierRoleId,
+            'branch_id': 1,
+            'status': 1,
+          });
+          user = await _db.getUserByPhone('0770000000');
+        }
+      }
 
       if (user == null) {
         throw 'Invalid mobile number or password.';

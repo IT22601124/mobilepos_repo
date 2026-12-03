@@ -63,6 +63,6 @@ class DefaultFirebaseOptions {
     messagingSenderId: '1058822400397',
     projectId: 'mpos-47c11',
     storageBucket: 'mpos-47c11.firebasestorage.app',
-    iosBundleId: 'com.mobilepos.mpos',
+    iosBundleId: 'com.therath.novapos',
   );
 }

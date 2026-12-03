@@ -1,0 +1,189 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+2 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+3 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R] /Count 2 >>
+endobj
+4 0 obj
+<< /Length 5330 >>
+stream
+0.06 0.09 0.16 rg
+BT /F2 22 Tf 54 786 Td (Privacy Policy) Tj ET
+0.35 0.42 0.50 rg
+BT /F1 9.5 Tf 54 762 Td (NovaPOS  |  Package ID: com.therath.novapos  |  Effective Date: December 3, 2026) Tj ET
+0.85 0.88 0.92 RG 0.8 w
+54 748 m 541 748 l S
+0.18 0.23 0.30 rg
+BT /F1 10 Tf 54 730 Td (This Privacy Policy explains how NovaPOS \("we", "our", or "the App"\) collects, uses,) Tj ET
+BT /F1 10 Tf 54 716 Td (stores, and protects user and device data when you use the NovaPOS mobile point-of-sale) Tj ET
+BT /F1 10 Tf 54 702 Td (application on Android and iOS. By registering for or using NovaPOS, you agree to the) Tj ET
+BT /F1 10 Tf 54 688 Td (practices described in this policy.) Tj ET
+0.15 0.39 0.92 rg
+BT /F2 12.5 Tf 54 663 Td (1. Information We Collect & How It Is Stored) Tj ET
+0.18 0.23 0.30 rg
+BT /F1 10 Tf 54 645 Td (NovaPOS is designed as an offline-first point-of-sale application:) Tj ET
+0.15 0.39 0.92 rg
+BT /F2 10 Tf 60 626 Td (-) Tj ET
+0.18 0.23 0.30 rg
+BT /F1 10 Tf 72 626 Td (Cashier Registration Information \(Local Device + Firebase Cloud Firestore\): When you) Tj ET
+BT /F1 10 Tf 72 612 Td (create a cashier account, we collect your Full Name, Mobile Number, Email Address,) Tj ET
+BT /F1 10 Tf 72 598 Td (and account credentials \(assigned to the Cashier role\). This data is stored locally) Tj ET
+BT /F1 10 Tf 72 584 Td (on your device for offline login and also stored in Google Firebase Cloud Firestore) Tj ET
+BT /F1 10 Tf 72 570 Td (to support account records and future app features.) Tj ET
+0.15 0.39 0.92 rg
+BT /F2 10 Tf 60 552 Td (-) Tj ET
+0.18 0.23 0.30 rg
+BT /F1 10 Tf 72 552 Td (Business & POS Records \(Local Device Only\): Store profile details \(store name, legal) Tj ET
+BT /F1 10 Tf 72 538 Td (name, address, phone, email, tax number, currency, receipt footer, and uploaded store) Tj ET
+BT /F1 10 Tf 72 524 Td (logo\), products, categories, brands, units, stock movements, sales invoices, customer) Tj ET
+BT /F1 10 Tf 72 510 Td (credit records, and reports are stored strictly in your device's local SQLite) Tj ET
+BT /F1 10 Tf 72 496 Td (database. We do not upload your daily POS sales or inventory to our servers.) Tj ET
+0.15 0.39 0.92 rg
+BT /F2 10 Tf 60 478 Td (-) Tj ET
+0.18 0.23 0.30 rg
+BT /F1 10 Tf 72 478 Td (Notification Tokens \(Firebase Cloud Messaging\): The App may generate a device) Tj ET
+BT /F1 10 Tf 72 464 Td (messaging token via Firebase Cloud Messaging \(FCM\) to support optional app) Tj ET
+BT /F1 10 Tf 72 450 Td (notifications.) Tj ET
+0.15 0.39 0.92 rg
+BT /F2 12.5 Tf 54 426 Td (2. Device Permissions Used) Tj ET
+0.18 0.23 0.30 rg
+BT /F1 10 Tf 54 408 Td (NovaPOS only requests permissions needed for core point-of-sale features:) Tj ET
+0.15 0.39 0.92 rg
+BT /F2 10 Tf 60 389 Td (-) Tj ET
+0.18 0.23 0.30 rg
+BT /F1 10 Tf 72 389 Td (Camera: Used exclusively to scan product barcodes during checkout and product) Tj ET
+BT /F1 10 Tf 72 375 Td (management. NovaPOS does not record, store, or upload camera video or photos.) Tj ET
+0.15 0.39 0.92 rg
+BT /F2 10 Tf 60 357 Td (-) Tj ET
+0.18 0.23 0.30 rg
+BT /F1 10 Tf 72 357 Td (Photos / Media Library: Used only when you choose a store logo image in Store) Tj ET
+BT /F1 10 Tf 72 343 Td (Management for display on printed and PDF receipts. The image remains stored locally) Tj ET
+BT /F1 10 Tf 72 329 Td (on your device.) Tj ET
+0.15 0.39 0.92 rg
+BT /F2 10 Tf 60 311 Td (-) Tj ET
+0.18 0.23 0.30 rg
+BT /F1 10 Tf 72 311 Td (Bluetooth & Location: Used solely to discover and connect to nearby Bluetooth thermal) Tj ET
+BT /F1 10 Tf 72 297 Td (receipt and label printers. Android requires location permission to scan for) Tj ET
+BT /F1 10 Tf 72 283 Td (Bluetooth devices; NovaPOS does not collect, store, or track your GPS location.) Tj ET
+0.15 0.39 0.92 rg
+BT /F2 10 Tf 60 265 Td (-) Tj ET
+0.18 0.23 0.30 rg
+BT /F1 10 Tf 72 265 Td (Internet / Network State: Used during new cashier account registration to store) Tj ET
+BT /F1 10 Tf 72 251 Td (registration details in Firebase Cloud Firestore and to check network availability.) Tj ET
+0.15 0.39 0.92 rg
+BT /F2 12.5 Tf 54 227 Td (3. How We Use Information) Tj ET
+0.15 0.39 0.92 rg
+BT /F2 10 Tf 60 209 Td (-) Tj ET
+0.18 0.23 0.30 rg
+BT /F1 10 Tf 72 209 Td (To create and verify your cashier account and enable offline login.) Tj ET
+0.15 0.39 0.92 rg
+BT /F2 10 Tf 60 191 Td (-) Tj ET
+0.18 0.23 0.30 rg
+BT /F1 10 Tf 72 191 Td (To operate local billing, inventory tracking, customer credit management, receipt) Tj ET
+BT /F1 10 Tf 72 177 Td (printing, and PDF/Excel report generation.) Tj ET
+0.15 0.39 0.92 rg
+BT /F2 10 Tf 60 159 Td (-) Tj ET
+0.18 0.23 0.30 rg
+BT /F1 10 Tf 72 159 Td (To respond to customer support inquiries submitted via email or WhatsApp.) Tj ET
+0.15 0.39 0.92 rg
+BT /F2 10 Tf 60 141 Td (-) Tj ET
+0.18 0.23 0.30 rg
+BT /F1 10 Tf 72 141 Td (To maintain and improve reliability and future features of NovaPOS.) Tj ET
+0.15 0.39 0.92 rg
+BT /F2 12.5 Tf 54 117 Td (4. Third-Party Services & Data Sharing) Tj ET
+0.18 0.23 0.30 rg
+BT /F1 10 Tf 54 99 Td (We do not sell, rent, or trade your personal or business data to advertisers or third) Tj ET
+BT /F1 10 Tf 54 85 Td (parties. Registration data is processed only by our cloud infrastructure provider:) Tj ET
+0.50 0.55 0.62 rg
+BT /F1 8.5 Tf 54 30 Td (NovaPOS Privacy Policy  |  com.therath.novapos) Tj ET
+BT /F1 8.5 Tf 486 30 Td (Page 1 of 2) Tj ET
+
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 3 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 4 0 R >>
+endobj
+6 0 obj
+<< /Length 2919 >>
+stream
+0.15 0.39 0.92 rg
+BT /F2 10 Tf 60 786 Td (-) Tj ET
+0.18 0.23 0.30 rg
+BT /F1 10 Tf 72 786 Td (Google Firebase \(Cloud Firestore & Firebase Cloud Messaging\) - provided by Google) Tj ET
+BT /F1 10 Tf 72 772 Td (LLC. Google's Privacy Policy is available at https://policies.google.com/privacy.) Tj ET
+0.15 0.39 0.92 rg
+BT /F2 12.5 Tf 54 748 Td (5. Data Security) Tj ET
+0.18 0.23 0.30 rg
+BT /F1 10 Tf 54 730 Td (Data transmitted during account registration is encrypted in transit using HTTPS/TLS.) Tj ET
+BT /F1 10 Tf 54 716 Td (Local POS records remain on your device under your operating system's security) Tj ET
+BT /F1 10 Tf 54 702 Td (protections. Because business records are stored locally, we recommend keeping device lock) Tj ET
+BT /F1 10 Tf 54 688 Td (security enabled and regularly exporting important reports.) Tj ET
+0.15 0.39 0.92 rg
+BT /F2 12.5 Tf 54 663 Td (6. Data Retention & Account Deletion) Tj ET
+0.15 0.39 0.92 rg
+BT /F2 10 Tf 60 645 Td (-) Tj ET
+0.18 0.23 0.30 rg
+BT /F1 10 Tf 72 645 Td (Local Device Data: Retained on your device until you clear the App's storage or) Tj ET
+BT /F1 10 Tf 72 631 Td (uninstall NovaPOS.) Tj ET
+0.15 0.39 0.92 rg
+BT /F2 10 Tf 60 613 Td (-) Tj ET
+0.18 0.23 0.30 rg
+BT /F1 10 Tf 72 613 Td (Cloud Registration Data: Retained in Firebase Cloud Firestore while your account) Tj ET
+BT /F1 10 Tf 72 599 Td (remains active. You may request permanent deletion of your cloud registration record) Tj ET
+BT /F1 10 Tf 72 585 Td (at any time by emailing therath2426@gmail.com with your registered mobile number or) Tj ET
+BT /F1 10 Tf 72 571 Td (email address. Deletion requests are processed within 30 days.) Tj ET
+0.15 0.39 0.92 rg
+BT /F2 12.5 Tf 54 547 Td (7. Children's Privacy) Tj ET
+0.18 0.23 0.30 rg
+BT /F1 10 Tf 54 529 Td (NovaPOS is a commercial retail point-of-sale application and is not directed to children) Tj ET
+BT /F1 10 Tf 54 515 Td (under the age of 13. We do not knowingly collect personal information from children.) Tj ET
+0.15 0.39 0.92 rg
+BT /F2 12.5 Tf 54 490 Td (8. Changes to This Privacy Policy) Tj ET
+0.18 0.23 0.30 rg
+BT /F1 10 Tf 54 472 Td (We may update this Privacy Policy from time to time. Any updates will be published with a) Tj ET
+BT /F1 10 Tf 54 458 Td (revised Effective Date.) Tj ET
+0.15 0.39 0.92 rg
+BT /F2 12.5 Tf 54 433 Td (9. Contact Us) Tj ET
+0.18 0.23 0.30 rg
+BT /F1 10 Tf 54 415 Td (If you have questions or data deletion requests regarding this Privacy Policy, please) Tj ET
+BT /F1 10 Tf 54 401 Td (contact NovaPOS Support:) Tj ET
+0.15 0.39 0.92 rg
+BT /F2 10 Tf 60 382 Td (-) Tj ET
+0.18 0.23 0.30 rg
+BT /F1 10 Tf 72 382 Td (Email: therath2426@gmail.com) Tj ET
+0.15 0.39 0.92 rg
+BT /F2 10 Tf 60 364 Td (-) Tj ET
+0.18 0.23 0.30 rg
+BT /F1 10 Tf 72 364 Td (WhatsApp: +94 78 745 0360 \(0787450360\)) Tj ET
+0.50 0.55 0.62 rg
+BT /F1 8.5 Tf 54 30 Td (NovaPOS Privacy Policy  |  com.therath.novapos) Tj ET
+BT /F1 8.5 Tf 486 30 Td (Page 2 of 2) Tj ET
+
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 3 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 6 0 R >>
+endobj
+8 0 obj
+<< /Type /Catalog /Pages 3 0 R >>
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000009 00000 n 
+0000000079 00000 n 
+0000000154 00000 n 
+0000000217 00000 n 
+0000005599 00000 n 
+0000005735 00000 n 
+0000008706 00000 n 
+0000008842 00000 n 
+trailer
+<< /Size 9 /Root 8 0 R >>
+startxref
+8891
+%%EOF

@@ -11,7 +11,7 @@ import UIKit
     GeneratedPluginRegistrant.register(with: self)
     if let controller = window?.rootViewController as? FlutterViewController {
       let beepChannel = FlutterMethodChannel(
-        name: "com.mobilepos.mpos/beep",
+        name: "com.therath.novapos/beep",
         binaryMessenger: controller.binaryMessenger
       )
       beepChannel.setMethodCallHandler { call, result in

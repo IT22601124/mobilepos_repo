@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — NovaPOS</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #2563eb;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 32px 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    .container {
+      max-width: 820px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 40px 36px;
+      box-shadow: 0 6px 24px rgba(15, 23, 42, 0.05);
+    }
+    .badge {
+      display: inline-block;
+      background: #eff6ff;
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+    h1 {
+      margin: 0 0 8px 0;
+      font-size: 30px;
+      letter-spacing: -0.02em;
+    }
+    .meta {
+      color: var(--muted);
+      font-size: 14px;
+      margin-bottom: 28px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    h2 {
+      margin-top: 28px;
+      margin-bottom: 10px;
+      font-size: 18px;
+      color: #1e293b;
+    }
+    p { margin: 0 0 12px 0; color: #334155; }
+    ul {
+      margin: 0 0 14px 0;
+      padding-left: 22px;
+      color: #334155;
+    }
+    li { margin-bottom: 6px; }
+    .contact-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin-top: 12px;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    footer {
+      margin-top: 32px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--muted);
+    }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .container { box-shadow: none; border: none; padding: 12px 0; }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <span class="badge">NovaPOS • com.therath.novapos</span>
+    <h1>Privacy Policy</h1>
+    <div class="meta">
+      <strong>Effective Date:</strong> December 3, 2026 &nbsp;|&nbsp;
+      <strong>Application:</strong> NovaPOS (Package ID: <code>com.therath.novapos</code>)
+    </div>
+
+    <p>
+      This Privacy Policy explains how <strong>NovaPOS</strong> ("we", "our", or "the App") collects,
+      uses, stores, and protects user and device data when you use the NovaPOS mobile point-of-sale
+      application on Android and iOS. By registering for or using NovaPOS, you agree to the practices
+      described in this policy.
+    </p>
+
+    <h2>1. Information We Collect &amp; How It Is Stored</h2>
+    <p>NovaPOS is designed as an <strong>offline-first</strong> point-of-sale application.</p>
+    <ul>
+      <li>
+        <strong>Cashier Registration Information (Local Device + Firebase Cloud Firestore):</strong>
+        When you create a cashier account, we collect your <strong>Full Name</strong>,
+        <strong>Mobile Number</strong>, <strong>Email Address</strong>, and account credentials
+        (assigned to the <em>Cashier</em> role). This registration data is stored locally on your
+        device so you can sign in and operate offline, and is also stored in
+        <strong>Google Firebase Cloud Firestore</strong> to support account records and future
+        app features.
+      </li>
+      <li>
+        <strong>Business &amp; Point-of-Sale Records (Local Device Only):</strong>
+        Store profile details (store name, legal name, address, phone, email, tax number, currency,
+        receipt footer, and uploaded store logo), products, categories, brands, units, stock
+        movements, sales invoices, customer credit records, and reports are stored strictly in your
+        device’s local SQLite database. We do not upload your daily POS sales or inventory to our
+        servers.
+      </li>
+      <li>
+        <strong>Notification Tokens (Firebase Cloud Messaging):</strong>
+        The App may generate a device messaging token via Firebase Cloud Messaging (FCM) to support
+        optional app notifications.
+      </li>
+    </ul>
+
+    <h2>2. Device Permissions Used</h2>
+    <p>NovaPOS only requests permissions needed for core point-of-sale features:</p>
+    <ul>
+      <li>
+        <strong>Camera:</strong> Used exclusively to scan product barcodes during checkout and
+        product management. NovaPOS does not record, store, or upload camera video or photos.
+      </li>
+      <li>
+        <strong>Photos / Media Library:</strong> Used only when you choose a store logo image in
+        Store Management for display on printed and PDF receipts. The image stays on your device.
+      </li>
+      <li>
+        <strong>Bluetooth &amp; Location:</strong> Used solely to discover and connect to nearby
+        Bluetooth thermal receipt and label printers. Android requires location permission to scan
+        for Bluetooth devices; NovaPOS does <strong>not</strong> collect, store, or track your GPS
+        location.
+      </li>
+      <li>
+        <strong>Internet / Network State:</strong> Used during new cashier account registration to
+        store registration details in Firebase Cloud Firestore and to verify network availability.
+      </li>
+    </ul>
+
+    <h2>3. How We Use Information</h2>
+    <ul>
+      <li>To create and verify your cashier account and enable offline login.</li>
+      <li>To operate local billing, inventory tracking, customer credit management, receipt printing, and PDF/Excel report generation.</li>
+      <li>To respond to customer support requests submitted via email or WhatsApp.</li>
+      <li>To maintain and improve reliability and future features of NovaPOS.</li>
+    </ul>
+
+    <h2>4. Third-Party Services &amp; Data Sharing</h2>
+    <p>
+      We do <strong>not</strong> sell, rent, or trade your personal or business data to advertisers
+      or third parties. We share registration data only with our cloud infrastructure provider:
+    </p>
+    <ul>
+      <li>
+        <strong>Google Firebase (Cloud Firestore &amp; Firebase Cloud Messaging)</strong> — provided
+        by Google LLC. You can review Google’s Privacy Policy at
+        <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">https://policies.google.com/privacy</a>.
+      </li>
+    </ul>
+
+    <h2>5. Data Security</h2>
+    <p>
+      Data transmitted during registration is encrypted in transit using HTTPS/TLS. Local POS data
+      remains on your device and is protected by your device’s operating system security controls.
+      Because POS business records are stored locally, please maintain device lock protection and
+      regularly export important reports.
+    </p>
+
+    <h2>6. Data Retention &amp; Account Deletion</h2>
+    <ul>
+      <li>
+        <strong>Local Device Data:</strong> Retained on your device until you clear the App’s
+        storage or uninstall NovaPOS.
+      </li>
+      <li>
+        <strong>Cloud Registration Data:</strong> Retained in Firebase Cloud Firestore while your
+        account remains active. You may request permanent deletion of your cloud registration record
+        at any time by contacting us at
+        <a href="mailto:therath2426@gmail.com">therath2426@gmail.com</a> with your registered mobile
+        number or email address. We will process deletion requests within 30 days.
+      </li>
+    </ul>
+
+    <h2>7. Children’s Privacy</h2>
+    <p>
+      NovaPOS is a business and retail point-of-sale application and is not directed to children
+      under the age of 13. We do not knowingly collect personal information from children.
+    </p>
+
+    <h2>8. Changes to This Privacy Policy</h2>
+    <p>
+      We may update this Privacy Policy from time to time. Any changes will be posted on this page
+      with an updated Effective Date.
+    </p>
+
+    <h2>9. Contact Us</h2>
+    <p>If you have any questions or data deletion requests regarding this Privacy Policy, contact us:</p>
+    <div class="contact-box">
+      <strong>NovaPOS Support</strong><br />
+      Email: <a href="mailto:therath2426@gmail.com">therath2426@gmail.com</a><br />
+      WhatsApp: <a href="https://wa.me/94787450360">+94 78 745 0360 (0787450360)</a>
+    </div>
+
+    <footer>
+      &copy; 2026 NovaPOS. All rights reserved.
+    </footer>
+  </main>
+</body>
+</html>

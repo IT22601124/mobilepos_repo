@@ -12,7 +12,7 @@ class BarcodeScannerView extends StatefulWidget {
 }
 
 class _BarcodeScannerViewState extends State<BarcodeScannerView> {
-  static const _beepChannel = MethodChannel('com.mobilepos.mpos/beep');
+  static const _beepChannel = MethodChannel('com.therath.novapos/beep');
   final MobileScannerController _controller = MobileScannerController();
   bool _isScanned = false;
 

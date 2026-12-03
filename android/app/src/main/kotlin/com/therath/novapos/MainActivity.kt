@@ -1,4 +1,4 @@
-package com.mobilepos.mpos
+package com.therath.novapos
 
 import android.media.AudioManager
 import android.media.ToneGenerator
@@ -11,7 +11,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.mobilepos.mpos/beep")
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.therath.novapos/beep")
             .setMethodCallHandler { call, result ->
                 if (call.method == "beep") {
                     try {
